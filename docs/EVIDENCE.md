@@ -1,0 +1,213 @@
+﻿# Protocol evidence and compatibility
+
+## E001 | Device time payload | 2026-12-18
+
+**Documented** — The [community terminal notes](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/sections/terminal.md#get-time) describe CMD_GET_TIME, a CMD_ACK_OK response and a little-endian four-byte integer. The calendar uses twelve months with 31 slots per month. E002 compares the manual and implementations.
+
+**Implementation observed** — Installed pyzk 0.9 under Python 3.10 sends an empty command payload in get_time and passes the first four response data bytes to __decode_time on success. Its decoder uses year 2000 as a base. The following synthetic values were checked offline against that decoder.
+
+| Bytes in wire order, hex | Day slots since base | Python result at midnight |
+| --- | ---: | --- |
+| 00 00 00 00 | 0 | 2000-01-01 |
+| 80 DE 28 00 | 31 | 2000-02-01 |
+| 00 1A 4F 00 | 60 | ValueError, February 30 |
+| 00 BD 51 00 | 62 | 2000-03-01 |
+
+**Independent derivation** — March 1 starts at slot 2 × 31. Multiply 62 by 86,400 to obtain 5,356,800, or 0x0051BD00. Reverse byte order for the payload above. In leap year 2000, only 60 real days separate January 1 from March 1. Treating the integer as ordinary elapsed seconds therefore produces the wrong answer.
+
+**Reproduce** — With pyzk 0.9 installed, run this Python snippet once per row. It invokes a private method for offline comparison only.
+
+```python
+from zk import ZK
+payload = bytes.fromhex("00 BD 51 00")
+print(ZK._ZK__decode_time(None, payload))
+```
+
+**Additional offline checks** — Rechecked all four rows. For March 1 at 01:02:03 add 3,723 seconds to 5,356,800. The result is 0x0051CB8B, sent as `8B CB 51 00`. The same decoder returned 2000-03-01 01:02:03. Removing the last byte yielded struct.error. A missing high byte cannot safely be assumed zero.
+
+**Project decision** — [Decision 0002](decisions/0002-device-time-fields.md) preserves February 30 in the core. The Python exception above is a comparison result.
+
+**Open questions** — E004 checks pyzk's century assumption. How does target firmware handle the boundary? The encoding discards the century and supplies no UTC offset.
+
+## E002 | Read time in an established session | 2026-12-18
+
+Sources are the [2006-12-01 manual](https://www.scribd.com/document/54798939/Communication-Protocol-Manual-CMD) (indexed transcription, page references from contents), [F19 packet notes](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/protocol.md#regular-packet-payload) and E001's Get Time section at the same revision. Installed pyzk 0.9 on Python 3.10 has SHA-256 hashes `5147ae5de5b6b1366a39057aceecba35a04cafce92d61faef954ff36822de656` (base.py) and `86b00976d95f91286e9d69c42c5aa4013b367d7302320403e6ea32d11885c3ee` (const.py).
+
+| Question | Manual | F19 notes | Installed pyzk |
+| --- | --- | --- | --- |
+| What travels each way? | §1 command list, §2 GET_TIME p.14. Read 201, four bytes with E001 formula. 2000 means success. | Get Time shows empty request and ACK_OK with four little-endian bytes. | const.py 49,74 and base.py 262–269,309–336,727–737. Generic success also accepts PREPARE_DATA and DATA. Reads only first four bytes as unsigned little-endian. |
+| What surrounds the data? | §1 p.3 gives four two-byte fields. Communication methods describe UDP. | Regular packet fields are little-endian inside an eight-byte wrapper. | base.py 178–198,244–264. TCP adds magic and little-endian inner length. UDP sends inner bytes alone. |
+| What is checked? | §1 covers header and data. §2 describes word accumulation and complement. | Regular packet table locates checksum at inner offset 2. | base.py 186–224 calculates before wrapping and incrementing reply number. Receive path 244–269 stores reply number without validating checksum or matching IDs. |
+
+**Synthetic TCP example** — Assume session 0x1234 and reply number 5 echoed for this exchange. Neither transport nor echo behavior is confirmed for F18.
+
+    magic       inner bytes  code   check  session reply  time
+    50 50 82 7D 08 00 00 00  C9 00  FD EC  34 12   05 00
+    50 50 82 7D 0C 00 00 00  D0 07  1A 1A  34 12   05 00  8B CB 51 00
+
+**Independent check** — With the checksum zeroed, the request words sum to 0x00C9 + 0x1234 + 5 = 0x1302. The response gives 0x07D0 + 0x1234 + 5 + 0xCB8B + 0x0051 = 0xE5E5. Subtract each from 0xFFFF. Both complete inner sums were checked offline against 0xFFFF. Calling pyzk's private header and TCP builders with prior counter 4 produced both rows, using the outbound builder to simulate the reply. Its complement adjustment compensates for incrementing the counter here. These examples cannot settle carry folding, odd lengths, wraparound or actual device replies.
+
+## E003 | Time payload length | 2026-12-19
+
+[Decision 0005](decisions/0005-device-time-length.md) requires exactly four data bytes. This is a project rule. F18 behavior remains unverified.
+
+**Planned core tests** — Use E001's five four-byte examples, including raw February 30 fields. Also test every prefix of `8B CB 51 00 FF AA` from zero to six bytes. Only the four-byte prefix should decode, yielding the E001 non-midnight fields. Short inputs lack required bytes. Longer inputs contain unexplained data.
+
+**Offline comparison** — Recomputed all five E001 integers from their day slots and seconds. Used Python 3.10 with `struct.unpack("<I", payload)` to check width and the E002 pyzk build (base.py 727–737) with a stubbed successful send and synthetic response data. Both rejected lengths 0–3. The unpack operation rejected lengths 5 and 6. pyzk returned the same time for lengths 4, 5 and 6. It rejected February 30 when constructing a calendar date. No project codec has run yet.
+
+**SDK comparison** — With the same stub, calling pyzk's public `get_time()` on `00 BD 51 00` returned midnight on March 1, 2000. For `00 1A 4F 00`, the datetime constructor (base.py 334) raised a built-in `ValueError` that reached the caller unchanged. Its only argument was the message and it exposed no decoded fields. [Decision 0002](decisions/0002-device-time-fields.md) specifies a dedicated SDK error with those fields.
+
+## E004 | Century and time zone | 2026-12-19
+
+**Offline observation** — Used the installed pyzk 0.9 build identified in E002. Called the private encoder (base.py 347–357) on synthetic dates, converted each integer to four little-endian bytes and called the decoder (309–336). The encoder uses year modulo 100. The decoder adds 2000 to the year count.
+
+| Encoder input | Wire bytes | Decoder result |
+| --- | --- | --- |
+| 1999-01-01 | 00 8A A8 BD | 2099-01-01 |
+| 2000-01-01 | 00 00 00 00 | 2000-01-01 |
+| 2099-12-31 23:59:59 | FF F7 92 BF | 2099-12-31 23:59:59 |
+| 2100-01-01 | 00 00 00 00 | 2000-01-01 |
+
+**Boundary check** — The documented formula spans 100 × 12 × 31 × 86,400 values. Feeding the first value outside that range (3,214,080,000 or `00 F8 92 BF`) directly to the decoder returned 2100-01-01. The encoder cannot produce this value. This synthetic input shows why assuming a base year and enforcing a range are separate decisions.
+
+**Time zone check** — Noon on 2026-01-01 at UTC and at UTC+03:00 encoded identically. Decoded values had no time zone. These checks establish library behavior only. No device clock was read or changed.
+
+## E005 | Offline unsigned payload reader | 2026-12-19
+
+The [reader](../src/protocol/device-time.ts) and [tests](../test/device-time.test.js) cover the integer step of E001, E003 and E004. A clean install and `npm run check` passed on Node 22.23.4 with npm 10.9.9 and TypeScript 7.1.2. All 14 tests passed in UTC and America/Los_Angeles, including a view starting one byte into a larger buffer.
+
+In separate runs on a temporary build, switching the read to signed broke both century boundary tests. Switching to big-endian broke seven tests. These checks cover byte interpretation only. Calendar conversion and actual F18 replies remain untested.
+
+## E006 | Device-time fields | 2026-12-19
+
+The [core decoder](../src/protocol/device-time.ts) applies the 2000 base and 31-slot months from E001 and E004. The [22 offline tests](../test/device-time.test.js) cover 15 fixed payloads, a view into a larger buffer and six malformed lengths. In particular, `FF BC 51 00` decodes to February 31 at 23:59:59, one encoded second before March 1. Both that impossible date and the year 2100 survive decoding as required by [decision 0006](decisions/0006-device-calendar.md).
+
+**Verification** — A clean copy passed `npm ci --offline --no-audit` from the local cache and `npm run check` in UTC. The same suite passed in America/Los_Angeles and Asia/Kathmandu. In isolated builds, changing the month divisor to 30 failed seven tests and wrapping the year count modulo 100 failed two.
+
+**Additional one-off checks** — Enumerated years from 2000, months 1–12 and day slots 1–31, advancing by 86,400 per slot. Checked each representable first and last second within the unsigned 32-bit range (99,421 checks). Also checked every second of slot 60 against nested hour, minute and second counters (86,400 checks). All matched. These are synthetic inputs. They establish no firmware support.
+
+## E007 | TCP envelope boundaries | 2026-12-19
+
+**Basis** — Rechecked the installed E002 pyzk build (base.py 178–184, 226–235). The two little-endian constants 0x5050 and 0x7D82 give wire bytes `50 50 82 7D`. The next four bytes count the enclosed packet. [Decision 0008](decisions/0008-tcp-envelope.md) defines the local bounds and handling of partial input.
+
+**Offline results** — The [envelope tests](../test/tcp-frame.test.js) compare [the codec](../src/protocol/tcp-frame.ts) with both fixed E002 frames. All proper prefixes were incomplete and full frames consumed 16 and 20 bytes respectively. Removing the last reply byte left one byte outstanding. Also changing the declared length to 11 completed that envelope at byte 19. Its three data bytes failed time decoding without consuming the next frame. The test bypasses inner checksum and command validation.
+
+A clean offline install and `npm run check` passed all 32 tests. Reading the length as 16 bits in a temporary build failed the high-bit test. Consuming the entire input failed four tests.
+
+**One-off stream check** — Repeated the E002 request and reply pair 1,000 times and fed the stream at each fixed chunk width from 1 to 64 bytes. A test loop retained each incomplete prefix and advanced by the reported count. All 128,000 packet extractions matched, with at most 19 unconsumed bytes after draining each chunk and none at the end. No session, socket or hardware was involved.
+
+## E008 | Checksum and ReplyID order | 2026-12-19
+
+**Documented** — The [2006 manual](https://www.scribd.com/document/54798939/Communication-Protocol-Manual-CMD), indexed transcription, p. 3 and p. 8 under CMD_CONNECT, includes header and data in the checksum. It describes unsigned word addition, one's complement and an advancing command counter. The overflow wording is ambiguous. No instruction was found on when to increment ReplyID, its wrap point or odd trailing bytes.
+
+**Implementation observed** — Installed E002 pyzk 0.9, base.py 186–224, and [pinned upstream source](https://github.com/fananimi/pyzk/blob/1af361a00a662fafa56700e6bc5806afe0199c3c/zk/base.py#L173-L208) calculate with the previous counter and then increment it modulo 65,535. For E002, the old word sum is 0x1301. Python's unbounded complement gives −0x1302. Adding 0xFFFF produces 0xECFD, the same as complementing the transmitted sum 0x1302 in 16 bits.
+
+**Independent offline check** — Called the installed header builder on a little-endian host for command 201, session 0x1234, empty data and every previous counter from 0 through 65,534. Checked the transmitted ID separately. Zeroed the checksum word, summed the final little-endian inner words, repeatedly added high bits back into the low 16 bits, then subtracted from 0xFFFF. All 65,535 matched, including a zero checksum and counter wrap.
+
+| Synthetic case | Previous ID | Inner bytes including checksum |
+| --- | ---: | --- |
+| Carry, session 0xFFFE | 4 | C9 00 32 FF FE FF 05 00 |
+| Odd byte as low byte of last word | 4 | C9 00 FC EC 34 12 05 00 01 |
+| Counter wrap | 65534 | C9 00 02 ED 34 12 00 00 |
+| Zero checksum | 60673 | C9 00 00 00 34 12 02 ED |
+
+The odd-byte case exercises arithmetic only. A real time request has empty data. This supports calculating directly on the final header for these examples. It does not establish the author's intent, device enforcement or reply generation.
+
+## E009 | Inner packet codec | 2026-12-19
+
+The [packet tests](../test/packet.test.js) check [decision 0009](decisions/0009-inner-checksum.md) against E008. The [TCP tests](../test/tcp-frame.test.js) assemble E002's request from fields and decode its fixed reply through the time decoder. A clean offline install and `npm run check` passed 45 tests. Removing carry folding in a temporary build failed two tests. Incrementing the provided ReplyID failed five.
+
+**One-off comparison** — For each previous ID from 0 to 65,534, passed (previous + 1) modulo 65,535 to the compiled TypeScript encoder and the previous ID to the installed E002 pyzk header builder. All 65,535 eight-byte headers matched for command 201, session 0x1234 and empty data. TypeScript decoded each transmitted ID correctly. This verifies the arithmetic for those inputs. The caller selected the IDs.
+
+**Failure cases** — All 96 individual bit flips in the E002 inner reply failed checksum validation. Removing the last zero data byte and reducing the envelope length to 11 leaves the checksum valid because of odd-byte padding. The four-byte time decoder rejected the remaining three bytes. This is why the length check in [decision 0005](decisions/0005-device-time-length.md) is still required.
+
+## E010 | Scripted time read | 2026-12-19
+
+**Basis** — [E002](#e002--read-time-in-an-established-session--2026-12-18) supplies both fixed frames. The same installed pyzk build defines codes 201, 500, 1501, 2000 and 2001 in const.py lines 49–51, 71 and 74–75. Its live_capture checks for code 500 at base.py 1292. The synthetic code 500 header tests classification only. Echoed IDs and deadline behavior are [offline assumptions](decisions/0010-scripted-time-read.md).
+
+**Method** — The [scripted peer](../test/time-read.test.js) compares emitted bytes with a [fixed request](../test/fixtures/time-exchange.js) and delivers synthetic chunks at controlled times to [one attempt](../src/session/time-read-attempt.ts). Alternate packets use independently calculated checksums. For example, an ACK with session 0x1234, reply 6 and zero data words sums to 0x1A0A before complementing, giving 0xE5F5. Incrementing the session instead of the reply gives the same sum and tests the other ID separately.
+
+**Results** — Clean offline install and `npm run check` passed 61 tests. The E002 reply decoded to 2000-03-01 01:02:03. A complete reply at 99 ms succeeded against a synthetic 100 ms deadline. At 100 ms it timed out. A valid rejection, an unexpected code, malformed data, silence and partial EOF produced distinct outcomes. In four temporary builds, omitting either ID check, allowing equality at the deadline or disabling the code 500 filter each failed two tests.
+
+**Additional one-off checks** — Enumerating all subsets of the 19 interior boundaries of the 20-byte reply produced 524,288 ordered chunkings. Each stayed pending until the final chunk and returned the expected fields. One input containing 100,000 unrelated frames, the matching reply and another unrelated frame consumed exactly 2,000,020 bytes and left 20 bytes. All data was synthetic. No socket or hardware was used.
+
+## E011 | Session establishment | 2026-12-19
+
+The [2006 manual](https://www.scribd.com/document/54798939/Communication-Protocol-Manual-CMD) lists 1000 and 1001, describes session assignment under CMD_CONNECT on p. 8 and mentions UDP in its communication methods. The [F19 notes](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/sections/terminal.md#L45-L79) describe TCP port 4370, initial zero IDs, an assigned session ID and an acknowledged EXIT. The installed E002 pyzk build (base.py 359–401, 186–198) can use TCP, sets the previous counter to 65,534 before CONNECT and records the received session ID. It has an authentication branch. Our SDK reports `auth-required` on 2005 and stops.
+
+The [fixed session frames](../test/fixtures/session.js) are synthetic. Compute each checksum independently by summing the final words as in E008. For CONNECT the sole nonzero word is 0x03E8, giving 0xFC17. The chosen session 0x1234 and reply 1 give GET_TIME checksum 0xED01. E002 used reply 5 in an already established session.
+
+**Verification** — 88 offline tests passed at this step, including every CONNECT acknowledgement split, two clock reads on one socket, EXIT, refusal, mid-read disconnect, abort, timeout, late response on a retired connection and repeated close. The real-time checks use only ephemeral IPv4 loopback ports. A separate consumer installed a local tarball, ran the [example](../examples/loopback.mjs) and type-checked both entry points. The packed file list was limited to package metadata, README and compiled code with declarations.
+
+**One-off stress check** — With one shared cancellation signal, 500 sequential clients each connected, read once and called close twice. The peer saw 1,500 requests and no remaining connections. No abort listeners remained after each read. Node reported no remaining TCP handles at the end. This is a finite loopback check. Firmware, transport and credential requirements remain unknown.
+
+## E012 | Users and attendance | 2026-12-19
+
+**Sources** — At the pinned F19 revision, [users lines 65–114](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/sections/data-user.md#L65-L114) and [attendance lines 38–80](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/sections/data-record.md#L38-L80) describe 72- and 40-byte rows, respectively. Both use a four-byte little-endian byte count excluding the prefix. Both describe nine bytes for ID followed by fifteen zeros. Installed E002 pyzk base.py 1080–1111 and 1553–1599 instead read a 24-byte field and also handle 28-byte users and 8- or 16-byte attendance. The [core tests](../test/records.test.js) exercise explicit layouts, leading zeros and IDs with different values. We support a 24-byte window on the wide layouts and make no claim that every length is accepted by firmware.
+
+**Transfer** — [Large dataset notes lines 23–69](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/sections/ex_data.md#L23-L69) describe matching IDs across PREPARE, DATA and ACK and question whether both size fields are always equal. Installed pyzk base.py 1413–1448 and 1477–1538 accepts direct DATA, reads one size and requests ranges of up to 0xFFC0 bytes. Our [policy](decisions/0012-records-and-transfers.md) requires equal announced sizes. These variants need device confirmation.
+
+**Offline verification** — 115 tests passed at this step. [Loopback tests](../test/dataset.test.js) check fixed command 1503 selectors, range command 1504 and FREE_DATA 1502. A 65,524-byte synthetic user dataset crossed a row boundary between ranges of 65,472 and 52 bytes. It yielded 910 records. Conflicting sizes, excessive lengths, early ACK, repeated preparation, overflow, cancellation and release failure produced no successful partial result.
+
+## E013 | Live attendance | 2026-12-19
+
+**Sources** — The [2006 manual](https://www.scribd.com/document/54798939/Communication-Protocol-Manual-CMD), §4 p. 19, uses the session word for an event type and describes a legacy payload with a two-byte serial number. The [F19 header notes](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/protocol.md#L339-L397) describe a separate event type and reply zero. The [live operations notes](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/sections/realtime.md#L30-L107) describe acknowledgements with the assigned session ID, a broad registration mask, a string ID and six time bytes. Those notes interpret the two bytes at offset 24 as a single verification field.
+
+Installed E002 pyzk base.py 275–285, 338–345, 1152–1160, 1274–1314 and 1330 and const.py 86 instead support the narrower attendance registration, split status and punch bytes and 12/32/36/52-byte payloads. We follow that split and expose raw values. We do not implement the older manual's layout or guess how to split multiple events inside a payload. [Decision 0013](decisions/0013-live-attendance.md) documents the assumptions.
+
+**Verification** — 128 offline tests passed at this step. [Event tests](../test/events.test.js) check fragmentation and coalescing across registration, duplicates, zero-padded external IDs, acknowledgement bytes, bounded overflow, cancellation, invalid dates and fresh subscription after interruption. A four-second [stress run](../scripts/stress-events.mjs) delivered and acknowledged 2,048 synthetic events on four successive connections. The peer finished with no sockets and no cancellation listeners.
+
+**Additional comparison** — The [community checksum and counter notes](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/protocol.md#L286-L354) explicitly pad odd input with zero and illustrate echoed counters. Their example folds once at the end. Our accumulator folds after every word to handle repeated carries. These observations supplement E008 and E009.
+
+## E014 | Enrollment and voice simulation | 2026-12-19
+
+**Sources** — The [2006 manual](https://www.scribd.com/document/54798939/Communication-Protocol-Manual-CMD), §2 under CMD_STARTENROLL, describes capture setup and returning to verification. CMD_TESTVOICE mentions hardware-dependent variants. The [community enrollment event](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/sections/realtime.md#L119-L132) describes a later result with fewer fields on failure. Installed E002 pyzk base.py 1172–1263 handles a multi-step enrollment and performs cleanup near the end. Its test_voice at 837–845 observes command status. These sources do not prove rollback, restored state or audible playback on the target.
+
+**Simulation only** — The [lab tests](../lab/enrollment.test.js) passed 21 cases, covering slot preservation, distinct IDs, overlap, refusal, failure, cancellation before and after dispatch, an unmatched result, lost confirmations, cleanup failure and separate voice outcomes. When completion was lost after changing the simulated slot, the coordinator returned unknown and blocked another attempt. The model assumes a fake peer with observable state and carries no biometric data. See [decision 0014](decisions/0014-enrollment-lab.md).
+
+## E015 | Independent comparisons and regression checks | 2026-12-19
+
+**Checksum** — For each of the [two community examples at lines 315 and 329](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/protocol.md#L315-L329), read the checksum as a little-endian word, zero offsets 2 and 3, then call `checksum16` on the inner packet. The 22-byte and 9-byte examples matched 0x175a and 0x6a29. Neither example resolves every possible carry or counter boundary.
+
+**Records** — Compared synthetic rows with the installed E002 pyzk using stubbed reads. Shared fields agreed across both user widths and all three attendance widths. Comparison excludes identifiers reconstructed by lookup or fallback. Our [layout tests](../test/records.test.js) check the distinction between absent IDs and wire values.
+
+**Local checks** — [Seeded cases](../test/properties.test.js) cover 10,000 calendar tuples, checksum carries, varied chunking and every proper prefix of a maximum bulk frame. [SDK tests](../test/sdk.test.js) reproduce a malformed signal leaving a reused connection unusable. [Listener tests](../test/events.test.js) reproduce partial registration EOF and array coercion of a layout. Signal and layout validation now run before dispatch, and a partial registration reply ends in `truncated`. Rejected unsubscribe and EXIT replies reject close and release the local socket. Simulated ACK backpressure stops processing the rest of the batch.
+
+**Counter rollover** — [Read stress test](../scripts/stress-reads.mjs) passed on one loopback socket. After 65,533 clock reads the attendance request used 65,534 and the first range used zero. The peer checked 65,666 commands after CONNECT, including 127 ranges, two successful releases, a subsequent clock read and EXIT. All 100,000 attendance rows and 58,254 wide users retained their synthetic IDs in order. This validates the SDK against the chosen counter policy. A real device may handle rollover differently.
+
+## E016 | Listener soak and recovery | 2026-12-20
+
+**Long run** — On December 19, `npm run stress:events -- 16200 500` used the [loopback peer](../scripts/stress-events.mjs) with batches of eight ordered events and a fresh subscription approximately every 15 minutes. All 253,304 events were delivered and acknowledged across 18 connections. The longest measured batch took 23 ms from the local peer's write to delivery. There were 55 samples, including startup and shutdown. Sampled heap after forced collection ranged from 5,116,032 to 6,128,040 bytes and resident memory from 50,704,384 to 53,604,352 bytes. All active samples had one peer socket and one cancellation listener. Both counts were zero at the end.
+
+Samples can precede receipt of the latest eight ACKs. Equality was checked at each close. The run started before the malformed-signal, partial-registration and layout validation fixes. These observations cannot rule out every leak or predict device latency.
+
+**Post-fix run** — `npm run stress:events -- 120 5` delivered and acknowledged all 61,576 events on four connections. The longest measured batch took 13 ms. Final peer socket and cancellation listener counts were zero. A four-second rerun with the shared event fixture passed with 2,048 events and four connections.
+
+**Fault injection** — [Recovery test](../scripts/stress-recovery.mjs) ran 100 rounds each of truncated frames, disconnection, queue overflow, corrupt checksums, wrong event reply IDs and unsolicited control replies. The original 600 streams failed as expected. Each of 600 fresh subscriptions received a distinct new event and exited cleanly. The peer counted 700 ACKs, including the first accepted event before each overflow. Final socket and cancellation listener counts were zero. No continuity across an interruption is assumed.
+
+## E017 | Clean consumer and runtime checks | 2026-12-20
+
+The [verification command](RELEASE.md) passed 140 protocol, session and SDK tests and 21 lab tests. It checked the 44-file local package, compiled both consumers and ran the loopback example. A separate clean copy built with offline npm installation also passed. Adding an extra file to its build output caused the archive check to reject the package as expected. The version and file count describe this private build only.
+
+The compiled suites and demo passed with Node 22.14.0, 22.23.4, 24.11.1 and 25.2.1 on Windows. The matrix tests existing output. It does not establish a clean install on every runtime or operating system.
+
+## E018 | Independent TCP comparison and alpha packaging | 2026-12-20
+
+The [optional runner](../scripts/test-simulator.mjs) exercised the unmodified TCP engine of [zkteco-simulator-app at 7d561ff](https://github.com/samananias/zkteco-simulator-app/tree/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd). Five checks passed, including expected failures. Direct time, 72-byte users and 40-byte attendance worked on one connection. A challenged handshake ended and a rejected clock command recovered on a fresh session. The nine-byte transfer offer failed. One event arrived with a different punch interpretation, then the simulator reported command 2000 as unhandled and the stream failed. The [comparison notes](SIMULATORS.md) record reproduction steps and source lines. This is simulator evidence only.
+
+A fresh npm cache exposed a package check failure after successful locked installation. Reinstalling Node types by version required registry metadata unavailable offline. The consumer now installs only the local archive and uses the pinned development types for its SDK compilation. Repeating the empty-cache check succeeded. The alpha includes the API reference, security guidance and runnable clock example.
+
+## Hardware matrix
+
+The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
+
+| Model | Firmware | Transport | Operation | Status | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| F18 | Unknown | Unverified | Read device time | Pending | E001–E011 are offline only |
+| F18 | Unknown | Unverified | Read users and attendance | Pending | E012 is synthetic only |
+| F18 | Unknown | Unverified | Live attendance | Pending | E013 is synthetic only |
+| F18 | Unknown | Unverified | Enrollment and voice | No hardware implementation | E014 models outcomes only |
+
+## Adding evidence
+
+Assign a stable ID. Record the date, precise claim, source revision or page, method, expected and actual outcomes, alternative explanations and remaining questions. Distinguish documented statements, implementation observations, synthetic tests and hardware observations. Include model, firmware, transport and operation for hardware. Keep disagreements visible and link the regression test when one exists. Exclude real member data and device identifiers.

@@ -1,0 +1,90 @@
+# Examples and stress checks
+
+Use Node.js 22+ and run `npm ci` and `npm run build` in the source checkout first. For a local attendance example with two synthetic datasets, run `npm run demo:attendance`.
+
+## Decode a device-time payload
+
+After building, run this example from the project root in a Node.js ES module.
+
+```js
+import { decodeDeviceTime } from 'zkteco-protocol-ts/core';
+
+const payload = Uint8Array.of(0x8b, 0xcb, 0x51, 0x00);
+console.log(decodeDeviceTime(payload));
+// { year: 2000, month: 3, day: 1, hour: 1, minute: 2, second: 3 }
+```
+
+The [decoder](../src/protocol/device-time.ts) takes the four data bytes of a successful time reply. Other lengths throw `RangeError`. It assumes a base year of 2000 and returns device-local fields without a time zone. Every month has 31 slots, so callers must validate the fields before using them as calendar dates. See the [synthetic examples](../test/device-time.test.js) and [calendar policy](decisions/0006-device-calendar.md).
+
+## Inspect a TCP envelope
+
+The [frame codec](../src/protocol/tcp-frame.ts) wraps or extracts one inner packet. `readTcpFrame` reports incomplete, invalid or complete input. On completion, advance by `consumed` bytes before inspecting the next envelope. The [offline examples](../test/tcp-frame.test.js) use an 8–12 byte inner packet limit for the first time read.
+
+The [packet codec](../src/protocol/packet.ts) computes the checksum using the final ReplyID supplied by the caller. To reproduce the [synthetic request](EVIDENCE.md#e002--read-time-in-an-established-session--2026-12-18) after building, run this ES module from the project root.
+
+```js
+import { encodePacket, encodeTcpFrame } from 'zkteco-protocol-ts/core';
+
+const request = encodePacket({
+  code: 201, sessionId: 0x1234, replyId: 5, data: new Uint8Array(),
+});
+console.log(encodeTcpFrame(request));
+```
+
+On receipt, `decodePacket` checks the inner length and checksum. A valid result still requires command, ID and payload checks.
+
+## Exercise a complete time read offline
+
+Run the [scripted peer](../test/time-read.test.js) after installing dependencies.
+
+```sh
+npm run build
+node --test test/time-read.test.js
+```
+
+The peer checks the emitted request against fixed bytes. It delivers fragmented replies, unrelated frames and faults to a [single read attempt](../src/session/time-read-attempt.ts) using a simulated clock. The attempt assumes an established session and echoed IDs. The driver supplies the deadline and advances time during silence. See the [matching rules](decisions/0010-scripted-time-read.md) for limitations.
+
+## Use the SDK locally
+
+The [loopback example](../examples/loopback.mjs) starts a peer, opens a session, reads its clock and closes both ends. The SDK imports from `zkteco-protocol-ts`. Pure codecs import from `zkteco-protocol-ts/core`. Both are local ESM entry points.
+
+```js
+import { TcpDevice } from 'zkteco-protocol-ts';
+
+async function readLoopback(port, signal) {
+  const device = new TcpDevice({ host: '127.0.0.1', port });
+  try {
+    return await device.getTime({ signal });
+  } finally {
+    await device.close();
+  }
+}
+```
+
+The first read opens TCP lazily. Pass an explicit host. The port defaults to 4370 and `timeoutMs` to 5000. With `retryOnTimeout` enabled by default, the first half covers setup and the initial read. One timed-out read can retry within the remaining budget on a fresh socket. Overlapping calls fail with `busy`. Close is terminal and idempotent.
+
+`InvalidDeviceTimeError.fields` preserves impossible dates and years outside 2000–2099. `SessionError.code` distinguishes timeouts, cancellation, connection errors and device failures. A challenge returns `auth-required`. The library does not attempt authentication. Read the [session assumptions](decisions/0011-tcp-session.md) before considering hardware.
+
+## Read records and events
+
+Choose the layout from evidence about the target firmware. The same byte count can match several layouts. See [record limits](decisions/0012-records-and-transfers.md) and the [loopback tests](../test/dataset.test.js).
+
+| Method | Required layout | Returned fields |
+| --- | --- | --- |
+| `device.getUsers({ layout, encoding, signal })` | `user72`, `user28` | UID, external user ID, name |
+| `device.getAttendance({ layout, signal })` | `attendance40`, `attendance16`, `attendance8` | Available IDs, raw verification and punch bytes, local time |
+| `AttendanceStream.open({ host, port, layout, capacity, signal })` | `event12`, `event32`, `event36`, `event52` | Async iterator of external ID, verification, punch and local time |
+
+Name encoding defaults to strict UTF-8. Text IDs are printable ASCII. Numeric ID layouts cannot preserve leading zeros. Invalid records raise `RecordFormatError`. History and user reads use the full timeout once. They never disable the device. Buffered transfers request remote buffer release before returning data. Cleanup after a lost connection is uncertain.
+
+The [live listener](decisions/0013-live-attendance.md) uses its own connection. It preserves duplicates. An interrupted or overflowing stream fails and discards its queue. Open a new subscription to resume and account for a possible gap. Close it in a `finally` block. See [event tests](../test/events.test.js) for complete local examples.
+
+After building, `npm run stress:events -- 10 25` runs a local ten-second listener check with 25 ms between batches. It checks ordering and ACK counts, samples memory and checks cleanup. It accepts no device address.
+
+`npm run stress:reads` uses one loopback connection for 65,533 clock reads followed by two bulk transfers, another clock read and EXIT. The first range request crosses the reply counter rollover. The peer checks each command, range and checksum.
+
+`npm run stress:recovery` interrupts 600 subscriptions and explicitly reopens each one. The test checks the first event after each interruption, acknowledgements and cleanup. All three stress scripts use the last build.
+
+## Offline enrollment lab
+
+`npm run test:lab` exercises the [enrollment and voice model](decisions/0014-enrollment-lab.md) using only simulated state. It has no hardware adapter. Its output stays outside the SDK distribution.

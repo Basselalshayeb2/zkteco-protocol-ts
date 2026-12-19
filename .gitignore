@@ -1,0 +1,21 @@
+﻿# Local handoff and private lab data
+/MEMORY.md
+/private/
+/artifacts/
+/AGENTS.md
+/captures/
+*.pcap
+*.pcapng
+*.har
+*.log
+.env
+.env.*
+!.env.example
+
+# Generated outputs
+node_modules/
+dist/
+lab-dist/
+coverage/
+*.tsbuildinfo
+*.tgz

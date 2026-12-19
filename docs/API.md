@@ -1,0 +1,116 @@
+# SDK and protocol reference
+
+Alpha preview for Node.js 22+ and ES modules. Both entry points include TypeScript declarations. TypeScript applications using the SDK should have Node types available. The protocol core compiles with ES2022 types alone.
+
+## Read over TCP
+
+```js
+import { TcpDevice, SessionError } from 'zkteco-protocol-ts';
+
+// Supply the port of a local test peer. Importing the SDK opens no sockets.
+export async function readClock(port, signal) {
+  const device = new TcpDevice({ host: '127.0.0.1', port, retryOnTimeout: false });
+  try {
+    return await device.getTime({ signal });
+  } catch (error) {
+    if (error instanceof SessionError && error.code === 'auth-required') {
+      throw new Error('This preview cannot read a protected terminal', { cause: error });
+    }
+    throw error;
+  } finally {
+    await device.close();
+  }
+}
+```
+
+`new TcpDevice(options)` opens lazily. One client permits one operation at a time. Await each read before starting the next. Use a separate instance after close.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `host` | Required | TCP host. No discovery or automatic UDP fallback |
+| `port` | 4370 | Integer from 1 through 65535 |
+| `timeoutMs` | 5000 | Integer from 1 through 2147483647. Includes setup and protocol exchanges |
+| `retryOnTimeout` | true | Reserve the second half of the clock budget for a single fresh-session read retry |
+
+The initial connection must succeed within the first attempt's budget. A timeout while waiting for GET_TIME can trigger the retry. A handshake failure, malformed reply, disconnect or device refusal stops the operation. Set `retryOnTimeout: false` for one attempt with the full budget. User and attendance reads always use the full budget once.
+
+| Call | Resolved value |
+| --- | --- |
+| `getTime({ signal }?)` | Device-local `{ year, month, day, hour, minute, second }` without an assumed time zone |
+| `getUsers({ layout, encoding?, signal? })` | Array of `{ uid, userId, name }`. Name encoding defaults to strict UTF-8 |
+| `getAttendance({ layout, signal? })` | Array of `{ uid?, userId?, verification, punch, time }` in device order |
+| `close()` | Void. Cancels active work or requests EXIT while idle. Repeated calls share the result |
+
+Every optional `signal` is an AbortSignal. Cancelling an in-flight exchange retires that connection. A later call can establish a fresh session. Idle close waits up to one second or the configured timeout, whichever is shorter. It can reject even after a successful read. Record both outcomes independently when diagnosing a device.
+
+## Choose a record layout
+
+The record width must come from evidence about the source device. Divisibility alone is ambiguous. A wrong layout can interpret unrelated bytes as a name or ID. Do not log raw datasets.
+
+| Layout | Width | Identifiers |
+| --- | ---: | --- |
+| `user72` | 72 | Numeric UID and textual user ID |
+| `user28` | 28 | Numeric UID and numeric user ID rendered as a string |
+| `attendance40` | 40 | Numeric UID and textual user ID |
+| `attendance16` | 16 | Numeric user ID rendered as a string |
+| `attendance8` | 8 | Numeric UID only |
+| `event12` | 12 | Numeric user ID rendered as a string |
+| `event32`, `event36`, `event52` | 32, 36, 52 | Textual user ID |
+
+Text IDs retain leading zeros and must contain printable ASCII before the first NUL. No lookup fills missing fields. Verification and punch are raw bytes. Do not infer access decisions from them.
+
+Bulk reads accept at most 4 MiB including the four-byte prefix and at most 100,000 rows. A buffered transfer requires a successful release before returning rows. An interrupted read can leave remote cleanup uncertain. The SDK has no attendance deletion operation.
+
+## Listen for events
+
+```js
+import { AttendanceStream } from 'zkteco-protocol-ts';
+
+export async function listen(port, signal, onEvent) {
+  const stream = await AttendanceStream.open({
+    host: '127.0.0.1', port, layout: 'event32', capacity: 64, signal,
+  });
+  try {
+    for await (const event of stream) await onEvent(event);
+  } finally {
+    await stream.close();
+  }
+}
+```
+
+Use a dedicated connection. The endpoint options above apply except `retryOnTimeout`. The timeout covers opening and closing exchanges. A quiet stream can wait indefinitely. Supply a signal to stop it. A single pending `next()` is allowed. Each event carries `userId`, `verification`, `punch` and `time`.
+
+Capacity defaults to 64 and accepts 1 through 4096 queued events. An interruption discards the queue and rejects iteration. Clean close discards pending events and requests unregistration and EXIT. Acknowledgement means the client accepted the packet. It says nothing about durable application storage. Preserve duplicates until application-level reconciliation. After an interruption, record a potential gap before explicitly reopening.
+
+## Handle failures
+
+| Error | Meaning |
+| --- | --- |
+| `TypeError` or `RangeError` | Unsupported argument or option |
+| `InvalidDeviceTimeError` | Inspect `fields` for impossible calendar or clock fields and years outside 2000–2099 |
+| `RecordFormatError` | Invalid layout, row count, length or text encoding |
+| `SessionError` | Inspect `code` and optional numeric `responseCode` |
+
+| Session codes | Interpretation |
+| --- | --- |
+| `busy`, `closed`, `cancelled` | Overlap, terminal close or caller cancellation |
+| `network`, `timeout`, `disconnected`, `truncated` | Network failure, budget expiry, EOF or incomplete frame at EOF |
+| `auth-required`, `device-rejected`, `unexpected-code` | Authentication challenge, refusal or unexpected reply |
+| `bad-magic`, `bad-length`, `bad-checksum`, `bad-time-length`, `bad-ack-length` | Invalid envelope, packet or response data |
+| `bad-transfer`, `dataset-too-large` | Unsupported transfer sequence or excessive announced size |
+| `overflow`, `backpressure`, `unexpected-event` | Queue full, ACK write congestion or invalid stream traffic |
+
+## Use the pure core
+
+Import from `zkteco-protocol-ts/core`. Inputs are Uint8Array views, including Node Buffers.
+
+| Export | Contract |
+| --- | --- |
+| `readDeviceTimeValue(bytes)`, `decodeDeviceTime(bytes)` | Read four little-endian bytes as a number or unpack calendar slots. Raw decoding preserves February 30 |
+| `checksum16(bytes)` | One's complement over little-endian words. Zero the checksum field yourself for a manual comparison |
+| `encodePacket(packet, profile?)`, `decodePacket(bytes, profile?)` | Packet fields are `code`, `sessionId`, `replyId` and `data`. Decoding yields `valid` or `invalid`. Correlate IDs separately |
+| `encodeTcpFrame(bytes, profile?)`, `readTcpFrame(bytes, profile?)` | Wrap an inner packet or read one envelope. On `incomplete` retain the prefix. On `complete` advance by `consumed`. Stop on `invalid` |
+| `decodeUsers(bytes, layout)`, `decodeAttendance(bytes, layout)` | Expect the full length-prefixed dataset. Users expose copied `nameBytes`. Attendance includes raw calendar fields |
+| `decodeAttendanceEvent(bytes, layout)` | Expect the payload of one event, without packet headers or a length prefix |
+
+The default `control` profile allows 4 data bytes, `event` allows 52 and `bulk` allows 65,472. Add eight bytes for the inner header and another eight for the TCP envelope. Use matching profiles for both layers.

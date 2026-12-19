@@ -1,0 +1,44 @@
+# Local release-readiness review
+
+Reviewed 2026-12-20. Version `0.1.0-alpha.0` is a local [preview candidate](decisions/0015-preview.md). No registry release or hardware support is claimed.
+
+## Project identity
+
+The selected GitHub repository is `Basselalshayeb2/zkteco-protocol-ts`. The unscoped npm name is `zkteco-protocol-ts`. Both the SDK and the `/core` entry point ship in one package. Recheck availability before publishing. The repository URL in the package manifest identifies the intended destination.
+
+Use the following GitHub About settings when creating the repository.
+
+- **Description** — Independent ZKTeco SDK for Node.js and TypeScript. Read attendance logs, live events, users and device time over TCP.
+- **Topics** — `zkteco`, `zkteco-sdk`, `zk-protocol`, `attendance`, `time-attendance`, `attendance-device`, `time-clock`, `tcp`, `nodejs`, `typescript`
+
+Keep the [npm description and keywords](https://docs.npmjs.com/cli/v11/configuring-npm/package-json/#keywords) and [GitHub topics](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/classifying-your-repository-with-topics) aligned with the implemented operations. Avoid implying official affiliation or verified model support.
+
+## What can be reproduced locally
+
+See the [recorded verification results](EVIDENCE.md#e017--clean-consumer-and-runtime-checks--2026-12-20) and [listener runs](EVIDENCE.md#e016--listener-soak-and-recovery--2026-12-20). Hardware verification remains separate.
+
+From a clean source checkout, run `npm ci` once and then `npm run verify`. Verification uses installed development types and ephemeral IPv4 loopback ports. It runs the core and SDK type checks, tests, isolated simulation, package inspection and external-consumer checks. There are no runtime dependencies. The optional [third-party simulator check](SIMULATORS.md) requires an explicitly supplied checkout.
+
+After verification, `npm pack --ignore-scripts` creates a local tarball. For an independent check, install the tarball in a new directory and run `node node_modules/zkteco-protocol-ts/examples/loopback.mjs`. The [GitHub workflow](../.github/workflows/verify.yml) runs verification on Windows and Linux with Node 22 and 24. It has read-only repository permissions and no publish job.
+
+The [package check](../scripts/check-package.mjs) lists each permitted archive file from the source modules. It rejects missing and extra files, installs the local tarball with lifecycle scripts disabled, compiles consumers of both ESM entry points and runs the clock demo. The compiled core consumer uses only ES2022 types. The SDK consumer includes Node types. The archive excludes lab code, tests, private notes, captures and local settings. The README's repository links and development commands refer to the source checkout.
+
+## Provenance
+
+| Material | Role and limits |
+| --- | --- |
+| [2006 manual](https://www.scribd.com/document/54798939/Communication-Protocol-Manual-CMD) | Historical evidence from an indexed third-party transcription. Do not redistribute a copy. |
+| [Community notes](https://github.com/adrobinoga/zk-protocol/tree/abe68e85f3a0acfc53d27720af29edf79102e6e8) | F19 observations for comparison. No reuse grant assumed. |
+| [pyzk](https://github.com/fananimi/pyzk/tree/1af361a00a662fafa56700e6bc5806afe0199c3c) | Comparison only. Both [LICENSE](https://github.com/fananimi/pyzk/blob/1af361a00a662fafa56700e6bc5806afe0199c3c/LICENSE) and [LICENSE.txt](https://github.com/fananimi/pyzk/blob/1af361a00a662fafa56700e6bc5806afe0199c3c/LICENSE.txt) contain the GPL version 2 text. Installed comparison hashes are in [E002](EVIDENCE.md#e002--read-time-in-an-established-session--2026-12-18). No Python dependency is shipped. |
+| Synthetic frames | Original examples for testing. The [evidence log](EVIDENCE.md) distinguishes local policies from documented and observed behavior. |
+
+The project uses the [MIT license](../LICENSE) under [decision 0016](decisions/0016-license.md). The package check verifies the MIT identifier and compares the installed license with the repository copy. Review third-party sources and terms again before distribution.
+
+## Open decisions
+
+- Confirm source attribution and verify name availability when publication is requested.
+- Review the two entry points, error codes, operation limits, ESM-only distribution and minimum Node version. Require a release note and new compatibility review before a breaking API change.
+- Configure and verify a private reporting channel using [the security checklist](../SECURITY.md). No public issue tracker or contact address is assumed.
+- Review the [hardware matrix](EVIDENCE.md#hardware-matrix) per operation. Separate a synthetic-only preview from any device-support claim. No second device has been designated.
+- Inspect the actual source tree, Git history and final tarball separately. The package filter cannot prevent private material from entering Git. Keep the local handoff and any real captures out of both.
+- Keep the package private until a separate release instruction. No version bump, remote, tag, publication or deployment follows from running the checks.

@@ -1,0 +1,57 @@
+{
+  "name": "zkteco-protocol-ts",
+  "version": "0.1.0-alpha.0",
+  "license": "MIT",
+  "description": "Independent ZKTeco SDK for Node.js and TypeScript. Read attendance logs, live events, users and device time over TCP.",
+  "keywords": [
+    "zkteco",
+    "zkteco-sdk",
+    "zk-protocol",
+    "attendance",
+    "time-attendance",
+    "attendance-device",
+    "time-clock",
+    "tcp",
+    "nodejs",
+    "typescript"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Basselalshayeb2/zkteco-protocol-ts.git"
+  },
+  "private": true,
+  "type": "module",
+  "files": ["dist", "docs/API.md", "examples/loopback.mjs", "SECURITY.md", "LICENSE"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./core": {
+      "types": "./dist/protocol/index.d.ts",
+      "import": "./dist/protocol/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.core.json && tsc --noEmit",
+    "build": "tsc",
+    "test": "npm run build && node --test --test-timeout=15000 \"test/*.test.js\"",
+    "test:lab": "tsc -p tsconfig.lab.json && node --test --test-timeout=15000 \"lab/*.test.js\"",
+    "check": "npm run typecheck && npm test && npm run test:lab",
+    "demo": "npm run build && node examples/loopback.mjs",
+    "demo:attendance": "npm run build && node examples/attendance.mjs",
+    "test:simulator": "npm run build && node scripts/test-simulator.mjs",
+    "check:package": "npm run build && node scripts/check-package.mjs",
+    "verify": "npm run check && node scripts/check-package.mjs",
+    "stress:events": "node --expose-gc scripts/stress-events.mjs",
+    "stress:reads": "node scripts/stress-reads.mjs",
+    "stress:recovery": "node --test scripts/stress-recovery.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "7.1.2"
+  }
+}

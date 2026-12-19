@@ -1,0 +1,21 @@
+---
+name: Device or simulator compatibility
+about: Report one operation that worked or behaved differently
+title: "[Compatibility] "
+---
+
+Please use synthetic examples only. Leave out serial numbers, addresses, real identifiers, names, credentials, device captures and biometric material. See SECURITY.md for sensitive issues.
+
+## Environment
+
+- SDK revision and Node version
+- Device model and firmware, or simulator name and exact revision
+- Transport, operation and selected record layout
+
+## Observation
+
+What did you expect? What happened? Include any SDK error code and whether the operation completed. State which parts you observed directly.
+
+## Reproduction
+
+Give the smallest safe example using made-up data. Mention whether a local scripted peer reproduces it. Please avoid running extra device operations solely to complete this report.
