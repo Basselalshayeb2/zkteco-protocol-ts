@@ -58,13 +58,13 @@ Design write outcome and cleanup contracts first. Test ambiguous success, failed
 
 **Exit** — Document failure outcomes and verify recovery on test hardware before recommending writes. No facility rollout is implied.
 
-## 6. Public preview | local alpha candidate
+## 6. Public preview | first alpha published
 
-See the [local release review](RELEASE.md) for evidence and outstanding decisions.
+See [release status and verification](RELEASE.md) for evidence and outstanding decisions.
 
 The [preview decision](decisions/0015-preview.md) separates requests for public feedback from device support. The candidate contains a read-only TCP SDK and a pure protocol core. Its [independent simulator checks](SIMULATORS.md) record both agreements and known incompatibilities. The [API reference](API.md), local examples and contribution guide let reviewers try it without a device.
 
-The project uses the [MIT license](../LICENSE). Before distributing the preview, review third-party provenance, verify availability of the [selected names](RELEASE.md#project-identity), set up private security reporting and inspect both archives. Keep publication separate from verification.
+The [source repository](https://github.com/Basselalshayeb2/zkteco-protocol-ts) is public under the [MIT license](../LICENSE). [Private security reporting](../SECURITY.md) is enabled. The [first npm alpha](https://www.npmjs.com/package/zkteco-protocol-ts/v/0.1.0-alpha.0) passed [clean registry installation checks](EVIDENCE.md#e019--first-npm-alpha--2026-12-22). Keep future publication separate from verification.
 
 ## 7. Device validation | deferred
 

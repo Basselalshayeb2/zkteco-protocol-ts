@@ -1,8 +1,8 @@
 # Security and sensitive reports
 
-This is an experimental local project. No maintained release or public reporting service exists yet. Before release, the maintainer needs to enable a private reporting channel and verify that it works.
+This project is an experimental alpha. Physical device compatibility remains unverified.
 
-If you encounter a concern, use an established private channel with the maintainer. If no such channel is available, request one without disclosing sensitive details. Do not post device captures or operational information publicly.
+Use [GitHub private vulnerability reporting](https://github.com/Basselalshayeb2/zkteco-protocol-ts/security/advisories/new) to contact the maintainer. If you cannot access the form, request a private channel without disclosing sensitive details. Do not post device captures or operational information publicly.
 
 Include the affected revision, entry point, expected behavior, observed effect and a minimal synthetic test. Omit real device identifiers, addresses, enrollment data, names, attendance records and credentials.
 

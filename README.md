@@ -1,12 +1,27 @@
 # ZKTeco TypeScript SDK for Node.js
 
+[![npm alpha version](https://img.shields.io/npm/v/zkteco-protocol-ts/alpha?label=npm)](https://www.npmjs.com/package/zkteco-protocol-ts)
+[![MIT license](https://img.shields.io/npm/l/zkteco-protocol-ts)](LICENSE)
+[![Verify SDK](https://github.com/Basselalshayeb2/zkteco-protocol-ts/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/Basselalshayeb2/zkteco-protocol-ts/actions/workflows/verify.yml)
+
 `zkteco-protocol-ts` is an independent SDK for the ZKTeco standalone TCP protocol. Read attendance logs, listen for live attendance events, list users and check the device clock. Use `zkteco-protocol-ts/core` to decode packets without opening a socket.
 
 **Alpha preview · Node.js 22+ · ESM · Zero runtime dependencies**
 
 Tested with local peers and an independent simulator. Physical terminal compatibility is unverified, including the F18. This preview has no device write, biometric enrollment or password authentication API.
 
-## Try it without hardware
+## Install the alpha
+
+Install the preview in a Node.js project and run the bundled example without hardware.
+
+```sh
+npm install zkteco-protocol-ts@alpha
+node node_modules/zkteco-protocol-ts/examples/loopback.mjs
+```
+
+To reproduce the first release exactly, use `npm install zkteco-protocol-ts@0.1.0-alpha.0`. The example starts a temporary local peer and reads March 1, 2000 at 01:02:03.
+
+## Run from source
 
 From a source checkout, run these commands with npm.
 
@@ -16,16 +31,7 @@ npm run demo
 npm run demo:attendance
 ```
 
-The first example reads March 1, 2000 at 01:02:03 from a synthetic clock. The second matches an attendance record to a user while preserving both the internal UID `4660` and the external ID `"000007"`. The examples start and close their own loopback peers.
-
-If you have the preview tarball, install it in a separate project and run the bundled example.
-
-```sh
-npm install ./zkteco-protocol-ts-0.1.0-alpha.0.tgz
-node node_modules/zkteco-protocol-ts/examples/loopback.mjs
-```
-
-No registry installation is required. To create that tarball from source, run `npm run verify` followed by `npm pack --ignore-scripts`.
+The second example matches an attendance record to a user while preserving both the internal UID `4660` and the external ID `"000007"`. Both examples start and close their own loopback peers. To create a local tarball, run `npm run verify` followed by `npm pack --ignore-scripts`.
 
 ## Read from a local test peer
 

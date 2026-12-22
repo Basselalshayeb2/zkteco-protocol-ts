@@ -1,12 +1,14 @@
-# Local release-readiness review
+# Release status and verification
 
-Reviewed 2026-12-20. Version `0.1.0-alpha.0` is a local [preview candidate](decisions/0015-preview.md). No registry release or hardware support is claimed.
+Published 2026-12-22. The [source preview](https://github.com/Basselalshayeb2/zkteco-protocol-ts) and [npm version 0.1.0-alpha.0](https://www.npmjs.com/package/zkteco-protocol-ts/v/0.1.0-alpha.0) are public. Hardware support is unverified.
 
 ## Project identity
 
-The selected GitHub repository is `Basselalshayeb2/zkteco-protocol-ts`. The unscoped npm name is `zkteco-protocol-ts`. Both the SDK and the `/core` entry point ship in one package. Recheck availability before publishing. The repository URL in the package manifest identifies the intended destination.
+The unscoped npm name is `zkteco-protocol-ts`. Both the SDK and the `/core` entry point ship in one package. For the exact first release, use `npm install zkteco-protocol-ts@0.1.0-alpha.0`. At publication both `alpha` and `latest` resolved to this experimental version. See [E019](EVIDENCE.md#e019--first-npm-alpha--2026-12-22).
 
-Use the following GitHub About settings when creating the repository.
+The source manifest retains `private: true` to prevent accidental publication. The release copy used the verified package files with that field removed. The GitHub prerelease also includes README badges added after npm publication. Verify the public tarball using the [recorded registry integrity value](EVIDENCE.md#e019--first-npm-alpha--2026-12-22).
+
+The GitHub About settings match the package metadata.
 
 - **Description** — Independent ZKTeco SDK for Node.js and TypeScript. Read attendance logs, live events, users and device time over TCP.
 - **Topics** — `zkteco`, `zkteco-sdk`, `zk-protocol`, `attendance`, `time-attendance`, `attendance-device`, `time-clock`, `tcp`, `nodejs`, `typescript`
@@ -36,9 +38,9 @@ The project uses the [MIT license](../LICENSE) under [decision 0016](decisions/0
 
 ## Open decisions
 
-- Confirm source attribution and verify name availability when publication is requested.
+- Review source attribution and check the intended version and distribution tags before a new release.
 - Review the two entry points, error codes, operation limits, ESM-only distribution and minimum Node version. Require a release note and new compatibility review before a breaking API change.
-- Configure and verify a private reporting channel using [the security checklist](../SECURITY.md). No public issue tracker or contact address is assumed.
+- Confirm that the [private reporting link](../SECURITY.md) is current in the packaged security guide.
 - Review the [hardware matrix](EVIDENCE.md#hardware-matrix) per operation. Separate a synthetic-only preview from any device-support claim. No second device has been designated.
 - Inspect the actual source tree, Git history and final tarball separately. The package filter cannot prevent private material from entering Git. Keep the local handoff and any real captures out of both.
-- Keep the package private until a separate release instruction. No version bump, remote, tag, publication or deployment follows from running the checks.
+- Keep publication opt-in. No version bump, remote, tag, publication or deployment follows from running the checks.

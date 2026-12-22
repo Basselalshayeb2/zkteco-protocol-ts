@@ -197,6 +197,14 @@ The [optional runner](../scripts/test-simulator.mjs) exercised the unmodified TC
 
 A fresh npm cache exposed a package check failure after successful locked installation. Reinstalling Node types by version required registry metadata unavailable offline. The consumer now installs only the local archive and uses the pinned development types for its SDK compilation. Repeating the empty-cache check succeeded. The alpha includes the API reference, security guidance and runnable clock example.
 
+## E019 | First npm alpha | 2026-12-22
+
+The [registry version](https://registry.npmjs.org/zkteco-protocol-ts/0.1.0-alpha.0) was submitted with public access and `--tag alpha`. The registry temporarily returned a staging placeholder. After processing, both `alpha` and `latest` resolved to `0.1.0-alpha.0`. These tags can move.
+
+Verification passed 140 library tests and 21 simulator lab tests before publication. Two new projects installed the tagged and unqualified package from the public registry with lifecycle scripts disabled. For each installation the lockfile integrity matched the release tarball, all 48 installed files matched byte for byte, and both entry points imported successfully. The bundled demo returned March 1, 2000 at 01:02:03. The core decoded the four-byte example and rejected a three-byte input. No hardware was contacted.
+
+Published SHA-512 integrity is `sha512-mSVE9B4wus9yACu5TRcPxCpMCZB9bWsrxmnM2wX0Y0T3y68zWFDIjHsbbAd9dZ2aKfI/mWjpLh5C2qk9raBgQQ==`.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
