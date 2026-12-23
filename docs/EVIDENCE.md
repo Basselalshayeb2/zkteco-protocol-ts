@@ -283,6 +283,12 @@ The registry recorded publication at 2026-12-23 22:03:35 UTC (December 24 in Mos
 
 **Final offline checks for the local preview.** A clean copy on Windows with Node 22.23.4 passed 166 library and 21 lab tests, 13 independent simulator checks including expected refusals, both TypeScript consumers, three loopback examples and the 56-file tarball check. A separate install of that archive passed all 22 new information and authentication tests. Node 24.11.1 passed all 187 compiled tests and the 13 simulator checks. Stress reruns completed 600 listener interruptions and a 127-range transfer test with 100,000 attendance rows and 58,254 users. This is local verification only.
 
+## E026 | Device information prerelease | 2026-12-24
+
+[Commit 35395e7](https://github.com/Basselalshayeb2/zkteco-protocol-ts/commit/35395e731fb66c7e07c17e6901db85f844273395) passed [main](https://github.com/Basselalshayeb2/zkteco-protocol-ts/actions/runs/51451442932) and [tag](https://github.com/Basselalshayeb2/zkteco-protocol-ts/actions/runs/51451452442) verification on Windows and Ubuntu with Node 22 and 24. A clean local archive passed 166 library tests, 21 lab tests and all 13 independent simulator checks on Node 22.23.4 and 24.11.1. The checks include expected refusals. Removing only the private flag in a separate build left the other 55 files unchanged.
+
+Clean installations from the GitHub asset, npm `alpha` and the exact npm version matched all 56 files, imported both entry points, ran the clock example, rejected an invalid acknowledgement mode and passed the simulator comparison. Both public downloads matched the [release checksum](RELEASE.md). The registry reported `sha512-WRd+vLZUlWZcs8inI2vk2/luykCQGCVN9lUMxwGlYBMOn679E7kP4pCsPpgT3V8FAS1sg+XvqluTs/Exxkl8gQ==`. These checks establish distribution integrity and offline behavior only.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.

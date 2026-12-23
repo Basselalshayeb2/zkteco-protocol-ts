@@ -2,6 +2,8 @@
 
 ## 0.1.0-alpha.2
 
+Install with `npm install zkteco-protocol-ts@0.1.0-alpha.2`. The [npm release](https://www.npmjs.com/package/zkteco-protocol-ts/v/0.1.0-alpha.2) and the [GitHub prerelease](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.1.0-alpha.2) have the same SHA-256 digest, `c41adeb5d5276008324d985354c7d6ed4b00154c7a00c3989ee19633a0e730b4`. The `alpha` tag moved to this version. At publication `latest` still selected `0.1.0-alpha.0`. See [E026](EVIDENCE.md#e026--device-information-prerelease--2026-12-24).
+
 This version adds five device information reads and an experimental response to connection challenges. See [the comparison results](SIMULATORS.md) and [security guidance](../SECURITY.md). The simulator rejected both clients during authentication. No physical device was tested.
 
 ## 0.1.0-alpha.1
