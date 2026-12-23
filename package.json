@@ -48,6 +48,7 @@
     "demo:info": "npm run build && node examples/device-info.mjs",
     "test:simulator:enrollment": "npm run build && tsc -p tsconfig.lab.json && node scripts/test-simulator-enrollment.mjs",
     "test:simulator": "npm run build && node scripts/test-simulator.mjs",
+    "check:clock": "npm run build && node scripts/clock-check.mjs",
     "check:package": "npm run build && node scripts/check-package.mjs",
     "verify": "npm run check && node scripts/check-package.mjs",
     "stress:events": "node --expose-gc scripts/stress-events.mjs",

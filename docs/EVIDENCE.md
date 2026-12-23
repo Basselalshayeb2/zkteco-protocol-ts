@@ -299,7 +299,7 @@ On Windows and Node 22.23.4, `npm run stress:recovery` passed 100 interruptions 
 
 ## E028 | Identity and capture comparisons | 2026-12-24
 
-The installed pyzk 0.9 `base.py` hash was rechecked against E002. Lines 1181?1193 resolve an external ID and send a fixed-width TCP ID, finger index and a final 1. Lines 1194?1263 distinguish multiple event reads, a final result and cleanup. The [F19 notes](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/sections/realtime.md#L119-L150) describe a two-byte error or a 14-byte success, a separate touch and a separate score. The [parser tests](../lab/enrollment-result.test.js) apply only to that result layout. A score of 100 cannot confirm persistence.
+The installed pyzk 0.9 `base.py` hash was rechecked against E002. Lines 1181–1193 resolve an external ID and send a fixed-width TCP ID, finger index and a final 1. Lines 1194–1263 distinguish multiple event reads, a final result and cleanup. The [F19 notes](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/sections/realtime.md#L119-L150) describe a two-byte error or a 14-byte success, a separate touch and a separate score. The [parser tests](../lab/enrollment-result.test.js) apply only to that result layout. A score of 100 cannot confirm persistence.
 
 Seven [opt-in comparisons](../scripts/test-simulator-enrollment.mjs) ran against the [pinned simulator](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L637-L784). A new synthetic user round-tripped through the SDK reader. A full directory refused creation. External ID `000007` resolved to UID 42 when present. Removing that record made the same request select UID 7, whose external ID was `7`. The zero flag prevented an occupied-slot write. The value 1 permitted scheduling, which the probe cancelled. An uncancelled request with a 200 ms delay reached the mock store after disconnect. Cancellation before a scheduled 300 ms save left no change over 600 ms. The mock records only slot metadata. The [disconnect handler](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L232-L238) keeps pending work alive.
 
@@ -311,13 +311,19 @@ Seven [opt-in comparisons](../scripts/test-simulator-enrollment.mjs) ran against
 
 All ten cases passed on Windows with Node 22.23.4. CONNECT, GET_TIME and EXIT matched. Wrong IDs, early and duplicate packets, a reply from another source port and a missing matching response could not complete a later exchange. Split or combined packets, a TCP wrapper, a bad checksum, an empty clock reply and a refusal all stopped the exchange. No automatic retry or fallback was attempted. This demonstrates local framing and policy only. The F18 transport remains unknown.
 
+## E030 | One-read procedure rehearsal | 2026-12-24
+
+The [CLI tests](../test/clock-check.test.js) launched the [clock helper](../scripts/clock-check.mjs) against local scripted TCP peers. Missing opt-in, a non-IP host, a missing first observation or February 30 prevented any connection. The success case sent exactly CONNECT, GET_TIME and EXIT once across a synthetic leap-day boundary. A challenge stopped after CONNECT. A silent clock expired after one request without retry. Date validation and close failure were reported separately. A failed EXIT could not turn into a successful check even when the displayed interval matched. The test output omitted endpoints and display values.
+
+The [device procedure](CLOCK-CHECK.md) remains pending. Operator timing, clock behavior, firmware and cleanup on real hardware are unverified.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
 
 | Model | Firmware | Transport | Operation | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| F18 | Unknown | Unverified | Read device time | Pending | E001–E011 are offline only |
+| F18 | Unknown | Unverified | Read device time | Pending | E001–E011 and E030 are offline only |
 | F18 | Unknown | Unverified | Read device information | Pending | E024 is offline only |
 | F18 | Unknown | Unverified | Connection authentication | Pending | E025 is offline only |
 | F18 | Unknown | Unverified | Read users and attendance | Pending | E012 is synthetic only |

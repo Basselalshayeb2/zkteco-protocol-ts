@@ -1,5 +1,9 @@
 # Release status and verification
 
+## 0.1.0-alpha.3 candidate
+
+The source adds [opt-in attendance recovery](API.md#recover-live-attendance). The [enrollment experiments](SIMULATORS.md#separate-enrollment-experiments), [UDP checks](decisions/0022-udp-experiment.md) and [one-read helper](CLOCK-CHECK.md) are source-only tools. None is distributed through the SDK. No model or firmware is hardware-verified.
+
 ## 0.1.0-alpha.2
 
 Install with `npm install zkteco-protocol-ts@0.1.0-alpha.2`. The [npm release](https://www.npmjs.com/package/zkteco-protocol-ts/v/0.1.0-alpha.2) and the [GitHub prerelease](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.1.0-alpha.2) have the same SHA-256 digest, `c41adeb5d5276008324d985354c7d6ed4b00154c7a00c3989ee19633a0e730b4`. The `alpha` tag moved to this version. At publication `latest` still selected `0.1.0-alpha.0`. See [E026](EVIDENCE.md#e026--device-information-prerelease--2026-12-24).

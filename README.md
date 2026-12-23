@@ -74,7 +74,7 @@ The protocol reserves 31 slots for every month. The core preserves even February
 | Buffered transfers | Passed for the supported format | Different chunk format rejected |
 | Live attendance | Passed including interruption and recovery | Default ACK interrupts the stream after one event. With `eventAck: 'omit'`, the stream delivered 100 events. Live packets omit punch state |
 
-Do not treat transport acknowledgements as proof of durable event storage. A disconnected listener can miss events. A fresh subscription may receive duplicates. The `alpha.3` candidate can reconnect and report gaps. Reconciliation remains the caller?s responsibility. Read [security guidance](SECURITY.md) before considering device access.
+Do not treat transport acknowledgements as proof of durable event storage. A disconnected listener can miss events. A fresh subscription may receive duplicates. The `alpha.3` candidate can reconnect and report gaps. Reconciliation remains the caller's responsibility. Read [security guidance](SECURITY.md) before considering device access.
 
 ## Help test the preview
 

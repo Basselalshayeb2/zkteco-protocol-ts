@@ -13,6 +13,16 @@ The question is whether one TCP clock read agrees with the local calendar fields
 3. Record the source revision, Node version, timeout and display precision. Run `npm run verify` and `npm run demo` locally first. Configure the approved test with `retryOnTimeout: false`. One read should produce at most one GET_TIME request.
 4. Choose the comparison rule in advance. Use the inclusive interval between two display readings at the precision actually shown. If the screen hides seconds, compare only through the minute and leave second accuracy unverified. If the date is hidden, record the date comparison as unavailable.
 
+## Optional one-read helper
+
+The [source helper](../scripts/clock-check.mjs) is for an approved, unprotected test endpoint. The caller must designate the device and operation first. The helper has no default target. It accepts a literal IP so name resolution cannot select a different address. Keep the address in a private shell session. Use `ZK_TEST_HOST` and optionally `ZK_TEST_PORT` (defaults to 4370). Do not put an endpoint or key in an issue, a committed file or the command line.
+
+After approval, run `npm run check:clock -- --approved-clock-read` from the source checkout. Type the terminal's displayed date and time as `YYYY-MM-DD HH:MM` or `YYYY-MM-DD HH:MM:SS`. The first valid input starts the single session. Use the same precision for the second observation. If the date is hidden, use the manual procedure and report the comparison as unavailable. If the display resets during the run, mark the result inconclusive even if the automatic comparison was inside the interval.
+
+The read budget is five seconds. There is no key, authentication retry or second clock request. The helper attempts close before requesting the second observation so a slow operator cannot keep the session open. It prints a JSON summary that omits the endpoint, actual timestamps, raw errors and device identifiers. `elapsedMs` includes connection and read time. A close result of `returned` means the SDK close call resolved. It cannot certify receipt of EXIT on a connection that was already gone.
+
+Exit code 0 indicates a clock value inside the display interval and a successful close call. Code 1 requires review, including when a second observation is missing. Code 2 means the helper refused to connect. Never turn a nonzero result into an automatic retry. Keep the approval, model, firmware, source revision and private notes separately. The [automated rehearsals](../test/clock-check.test.js) run only on loopback.
+
 ## Observe once
 
 Read the display just before starting the call and just after it settles. Measure call duration with a monotonic clock. Preserve the returned fields as supplied without converting to a JavaScript Date. Attempt close even on failure. Record the read outcome and any close error separately.

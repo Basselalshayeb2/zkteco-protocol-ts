@@ -104,4 +104,4 @@ The [datagram experiment](decisions/0022-udp-experiment.md) tests clock framing 
 
 ## 7. Device validation | deferred
 
-When a test terminal is available, begin with the [one-read procedure](CLOCK-CHECK.md). Verify each operation independently before claiming compatibility. Revisit mismatched transfer headers and event acknowledgements with independent evidence. Use a second device to validate capability boundaries before adding general configuration machinery.
+The [one-read helper](CLOCK-CHECK.md#optional-one-read-helper) passed [loopback rehearsal](EVIDENCE.md#e030--one-read-procedure-rehearsal--2026-12-24). When a test terminal is available, begin with the [one-read procedure](CLOCK-CHECK.md). Verify each operation independently before claiming compatibility. Revisit mismatched transfer headers and event acknowledgements with independent evidence. Use a second device to validate capability boundaries before adding general configuration machinery.
