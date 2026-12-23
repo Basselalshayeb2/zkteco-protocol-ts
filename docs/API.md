@@ -14,7 +14,7 @@ export async function readClock(port, signal) {
     return await device.getTime({ signal });
   } catch (error) {
     if (error instanceof SessionError && error.code === 'auth-required') {
-      throw new Error('This preview cannot read a protected terminal', { cause: error });
+      throw new Error('The peer requires authorization for this read', { cause: error });
     }
     throw error;
   } finally {
@@ -31,8 +31,9 @@ export async function readClock(port, signal) {
 | `port` | 4370 | Integer from 1 through 65535 |
 | `timeoutMs` | 5000 | Integer from 1 through 2147483647. Includes setup and protocol exchanges |
 | `retryOnTimeout` | true | Reserve the second half of the clock budget for a single fresh-session read retry |
+| `commKey` | Omitted | Positive integer through 4,294,967,295. Respond only to a CONNECT challenge |
 
-The initial connection must succeed within the first attempt's budget. A timeout while waiting for GET_TIME can trigger the retry. A handshake failure, malformed reply, disconnect or device refusal stops the operation. Set `retryOnTimeout: false` for one attempt with the full budget. User and attendance reads always use the full budget once.
+The initial connection must succeed within the first attempt's budget. A timeout while waiting for GET_TIME can trigger the retry. A handshake failure, malformed reply, disconnect or device refusal stops the operation. Set `retryOnTimeout: false` for one attempt with the full budget. Device information, user and attendance reads always use the full budget once.
 
 | Call | Resolved value |
 | --- | --- |
@@ -42,6 +43,32 @@ The initial connection must succeed within the first attempt's budget. A timeout
 | `close()` | Void. Cancels active work or requests EXIT while idle. Repeated calls share the result |
 
 Every optional `signal` is an AbortSignal. Cancelling an in-flight exchange retires that connection. A later call can establish a fresh session. Idle close waits up to one second or the configured timeout, whichever is shorter. It can reject even after a successful read. Record both outcomes independently when diagnosing a device.
+
+## Communication key
+
+Available since `0.1.0-alpha.2`. Earlier versions always stop on a challenge. Both `new TcpDevice({ host, port, commKey })` and `AttendanceStream.open({ host, port, layout, commKey })` accept an optional numeric key. Obtain it from your application's private configuration. Use only a trusted, authorized endpoint. This protocol provides no transport encryption or server authentication.
+
+Without a key, a challenged CONNECT fails with `auth-required`. With a key, the client replies once to a valid challenge on the same connection. It sends nothing about the key if CONNECT succeeds directly. A successful read alone cannot establish that the server required the key. Opening and authentication share one deadline. Rejection, a malformed reply, timeout or cancellation during setup ends the session without trying another key or variant. A fresh connection after a timed-out clock read has its own setup.
+
+The response matches pyzk 0.9 on a scripted peer. The independent simulator rejects both clients even with matching settings. Treat this option as experimental. No physical terminal has been verified.
+
+## Device information
+
+Available since `0.1.0-alpha.2`. Each accepts an optional `{ signal }` and sends one read on the established connection. Await them in sequence. No method disables the terminal or automatically requests other fields.
+
+| Method | Resolved value |
+| --- | --- |
+| `getFirmwareVersion()` | Firmware label, including original internal spacing |
+| `getDeviceName()` | Configured device name |
+| `getPlatform()` | Platform label |
+| `getSerialNumber()` | Sensitive string with leading zeros preserved. Keep it out of logs and public reports |
+| `getDeviceCapacity()` | `DeviceCapacity` with reported counts, limits and remaining space |
+
+Text replies must be nonblank UTF-8 terminated by NUL, with only zero padding afterwards. Control characters are rejected. For the three identity options the peer may return a bare value or echo the exact requested key followed by `=` and the value. A bare value containing `=` is ambiguous and rejected. Values and mismatched keys stay out of format errors.
+
+Capacity includes `users`, `fingerprintTemplates` and `attendanceRecords`. Each has `count`, `capacity` and `remaining`. A 92-byte reply also has `faces` with `count` and `capacity`. This field is absent on 80-byte replies. Treat the unsigned counters as raw device reports. An unfamiliar sentinel or inconsistent total is possible. Never size allocations or infer access rights from them.
+
+Unsupported commands can return `device-rejected` or `unexpected-code`. Invalid text and unsupported capacity lengths raise `RecordFormatError`. A payload exceeding the 1,024-byte information limit fails framing with `bad-length`.
 
 ## Choose a record layout
 
@@ -109,7 +136,8 @@ Capacity defaults to 64 and accepts 1 through 4096 queued events. An interruptio
 | --- | --- |
 | `busy`, `closed`, `cancelled` | Overlap, terminal close or caller cancellation |
 | `network`, `timeout`, `disconnected`, `truncated` | Network failure, budget expiry, EOF or incomplete frame at EOF |
-| `auth-required`, `device-rejected`, `unexpected-code` | Authentication challenge, refusal or unexpected reply |
+| `auth-required`, `auth-rejected` | Unanswered challenge or rejected authorization. Check the configured key and peer compatibility before retrying |
+| `device-rejected`, `unexpected-code` | Command refusal or unexpected reply |
 | `bad-magic`, `bad-length`, `bad-checksum`, `bad-time-length`, `bad-ack-length` | Invalid envelope, packet or response data |
 | `bad-transfer`, `dataset-too-large` | Unsupported transfer sequence or excessive announced size |
 | `overflow`, `backpressure`, `unexpected-event` | Queue full, ACK write congestion or invalid stream traffic |
@@ -126,5 +154,6 @@ Import from `zkteco-protocol-ts/core`. Inputs are Uint8Array views, including No
 | `encodeTcpFrame(bytes, profile?)`, `readTcpFrame(bytes, profile?)` | Wrap an inner packet or read one envelope. On `incomplete` retain the prefix. On `complete` advance by `consumed`. Stop on `invalid` |
 | `decodeUsers(bytes, layout)`, `decodeAttendance(bytes, layout)` | Expect the full length-prefixed dataset. Users expose copied `nameBytes`. Attendance includes raw calendar fields |
 | `decodeAttendanceEvent(bytes, layout)` | Expect the payload of one event, without packet headers or a length prefix |
+| `decodeDeviceCapacity(bytes)` | Decode an 80- or 92-byte capacity payload, excluding packet headers |
 
-The default `control` profile allows 4 data bytes, `event` allows 52 and `bulk` allows 65,472. Add eight bytes for the inner header and another eight for the TCP envelope. Use matching profiles for both layers.
+The default `control` profile allows 4 data bytes, `event` allows 52, `info` allows 1,024 and `bulk` allows 65,472. Add eight bytes for the inner header and another eight for the TCP envelope. Use matching profiles for both layers.

@@ -1,31 +1,39 @@
 import { performance } from 'node:perf_hooks';
 import { TextDecoder } from 'node:util';
+import { decodeDeviceCapacity, type DeviceCapacity } from '../protocol/device-capacity.js';
 import type { DeviceTime } from '../protocol/device-time.js';
 import type { UserLayout, AttendanceLayout, AttendanceRecord } from '../protocol/records.js';
-import { connectAttempt, exitAttempt, nextReplyId } from '../session/control.js';
-import { readDataset, type Connection } from '../session/dataset.js';
+import { openSession, exitAttempt, nextReplyId, type Connection } from '../session/control.js';
+import { readDataset } from '../session/dataset.js';
+import { readCapacity, readDeviceText, type TextField } from '../session/device-info.js';
 import { SessionError } from '../session/errors.js';
 import { TcpChannel } from '../session/tcp-channel.js';
 import { TimeReadAttempt } from '../session/time-read-attempt.js';
 import { validateDeviceTime } from './device-time.js';
+import { parseDeviceText } from './device-info.js';
 import { parseUsers, parseAttendance, type DeviceUser } from './records.js';
-import { checkSignal, endpoint, type Endpoint } from './options.js';
+import { checkCommKey, checkSignal, endpoint, type Endpoint } from './options.js';
 
 export interface TcpDeviceOptions extends Endpoint {
+  /** Answer a CONNECT challenge once per connection. Omit for unprotected peers. */
+  commKey?: number;
   /** Reserve half of the budget for a single fresh-session read retry. Default true. */
   retryOnTimeout?: boolean;
 }
 
 /** Opens lazily on the first read. Concurrent calls fail with a busy error. */
 export class TcpDevice {
-  private readonly options: Required<TcpDeviceOptions>;
+  private readonly options: Required<Omit<TcpDeviceOptions, 'commKey'>>;
+  #commKey: number | undefined;
   private channel: TcpChannel | undefined;
   private connection: Connection | undefined;
   private busy = false;
   private closing?: Promise<void>;
 
-  constructor({ retryOnTimeout = true, ...options }: TcpDeviceOptions) {
+  constructor({ retryOnTimeout = true, commKey, ...options }: TcpDeviceOptions) {
     if (typeof retryOnTimeout !== 'boolean') throw new TypeError('Expected a boolean retryOnTimeout');
+    checkCommKey(commKey);
+    this.#commKey = commKey;
     this.options = { ...endpoint(options), retryOnTimeout };
   }
 
@@ -40,10 +48,10 @@ export class TcpDevice {
     this.connection = undefined;
     const channel = new TcpChannel(this.options.host, this.options.port);
     this.channel = channel;
-    const { sessionId } = await channel.exchange(connectAttempt(deadline), signal);
+    const connection = await openSession(channel, deadline, this.#commKey, signal);
     this.checkOpen(signal);
     if (channel.destroyed) throw new SessionError('disconnected');
-    this.connection = { channel, sessionId, replyId: 0 };
+    this.connection = connection;
     return this.connection;
   }
 
@@ -54,6 +62,39 @@ export class TcpDevice {
       const attempt = new TimeReadAttempt(session.sessionId, session.replyId, deadline);
       const { time } = await session.channel.exchange(attempt, signal);
       return validateDeviceTime(time);
+    });
+  }
+
+  /** Read the firmware label without assuming a version or date format. */
+  async getFirmwareVersion({ signal }: { signal?: AbortSignal } = {}): Promise<string> {
+    return this.readText('firmware', signal);
+  }
+
+  async getDeviceName({ signal }: { signal?: AbortSignal } = {}): Promise<string> {
+    return this.readText('name', signal);
+  }
+
+  async getPlatform({ signal }: { signal?: AbortSignal } = {}): Promise<string> {
+    return this.readText('platform', signal);
+  }
+
+  /** Explicitly request a sensitive identifier. Preserve leading zeros. */
+  async getSerialNumber({ signal }: { signal?: AbortSignal } = {}): Promise<string> {
+    return this.readText('serial', signal);
+  }
+
+  /** Read reported storage counters without disabling input or fetching records. */
+  async getDeviceCapacity({ signal }: { signal?: AbortSignal } = {}): Promise<DeviceCapacity> {
+    return this.run(signal, false, async (session, deadline) => {
+      const { data } = await readCapacity(session, deadline, signal);
+      return decodeDeviceCapacity(data);
+    });
+  }
+
+  private readText(field: TextField, signal?: AbortSignal): Promise<string> {
+    return this.run(signal, false, async (session, deadline) => {
+      const { data, key } = await readDeviceText(session, field, deadline, signal);
+      return parseDeviceText(data, key);
     });
   }
 
@@ -126,6 +167,7 @@ export class TcpDevice {
   }
 
   private async finish(): Promise<void> {
+    this.#commKey = undefined;
     const session = this.connection;
     try {
       if (!this.busy && session && !session.channel.destroyed) {

@@ -1,9 +1,11 @@
 import {
   decodeAttendance, decodeAttendanceEvent, decodeDeviceTime, decodePacket,
-  decodeUsers, readTcpFrame, type DeviceTime,
+  decodeUsers, readTcpFrame, decodeDeviceCapacity, type DeviceCapacity, type DeviceTime,
 } from 'zkteco-protocol-ts/core';
 
 const clock: DeviceTime = decodeDeviceTime(new Uint8Array(4));
+const counts: DeviceCapacity = decodeDeviceCapacity(new Uint8Array(80));
+if (counts.faces !== undefined || counts.users.count !== 0) throw new Error('Invalid capacity');
 const users = decodeUsers(new Uint8Array(4), 'user72');
 const history = decodeAttendance(new Uint8Array(4), 'attendance40');
 const event = decodeAttendanceEvent(new Uint8Array(32), 'event32');

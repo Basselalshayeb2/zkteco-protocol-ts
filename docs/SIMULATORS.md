@@ -22,12 +22,15 @@ The runner compiles the peer's protocol engine in a temporary directory with thi
 
 ## Interpret the results
 
-The ten cases include expected failures. A green run means the observed behavior matches the table. The three transfer probes use the session layer directly on the loopback simulator. They do not add a public SDK mode.
+The thirteen cases include expected failures. A green run means the observed behavior matches the table. The three transfer probes use the session layer directly on the loopback simulator. They do not add a public SDK mode.
 
 | Case | Expected observation |
 | --- | --- |
 | Direct clock, users and history | One session reads February 29, 2024 at 10:20:30, UID 42 and user ID `000007` with `user72` and `attendance40` |
 | Authentication challenge | `auth-required` ends setup |
+| Opt-in communication key (alpha.2) | `auth-rejected` ends setup. The peer rejects both the SDK and pyzk 0.9 even with matching synthetic settings. See [E025](EVIDENCE.md#e025--challenge-handling--2026-12-23) |
+| Device information (alpha.2) | Firmware and three bare identity values match the configured peer. Clock reads still work afterwards |
+| Capacity (alpha.2) | An 80-byte reply supplies nine counters. The peer omits face counters |
 | Injected clock refusal | `device-rejected` followed by a successful read on a new session after removing the fault |
 | Chunked user and attendance reads through the SDK | Both reject the simulator's nine-byte offer with `bad-transfer` |
 | Probe with the usual 65,472-byte request | The eight extra payload bytes exceed the bulk packet limit. The channel closes with `bad-length` |

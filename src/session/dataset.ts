@@ -1,20 +1,13 @@
 import { MAX_CHUNK_BYTES } from '../protocol/packet.js';
 import { MAX_DATASET_BYTES } from '../protocol/records.js';
 import { Attempt } from './attempt.js';
-import { nextReplyId } from './control.js';
-import type { TcpChannel } from './tcp-channel.js';
+import { nextReplyId, type Connection } from './control.js';
 
 const PREPARE = 1500;
 const DATA = 1501;
 const FREE = 1502;
 const REQUEST = 1503;
 const READ_CHUNK = 1504;
-
-export interface Connection {
-  channel: TcpChannel;
-  sessionId: number;
-  replyId: number;
-}
 
 type Dataset = 'users' | 'attendance';
 type Offer = { bytes: Uint8Array } | { size: number };

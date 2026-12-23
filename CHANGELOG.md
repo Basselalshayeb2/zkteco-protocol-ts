@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.0-alpha.2](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.1.0-alpha.2) - 2026-12-24
+
+- Added read-only TCP methods for firmware, device name, platform, serial number and capacity. Each request is explicit. No operation disables the terminal.
+- Added optional `commKey` for standard and live sessions. The default still stops on a challenge. The pyzk-style exchange works on a scripted peer. The [independent simulator](docs/SIMULATORS.md) rejects authentication with both clients.
+- Added `decodeDeviceCapacity()` for 80- and 92-byte responses and a bounded `info` packet profile. See the [API reference](docs/API.md#device-information).
+
 ## [0.1.0-alpha.1](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.1.0-alpha.1) · 2026-12-23
 
 - Added `eventAck: 'omit'` to `AttendanceStream.open()` for peers known to reject live attendance acknowledgements. Existing callers keep the default `'send'` behavior. The [independent simulator](docs/SIMULATORS.md) delivered 100 sequential events in omit mode. Its buffered transfer format remains unsupported.

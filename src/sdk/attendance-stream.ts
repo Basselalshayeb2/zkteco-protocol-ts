@@ -3,14 +3,16 @@ import { performance } from 'node:perf_hooks';
 import {
   assertEventLayout, decodeAttendanceEvent, type AttendanceEvent, type EventLayout,
 } from '../protocol/attendance-event.js';
-import { connectAttempt, exitAttempt } from '../session/control.js';
+import { openSession, exitAttempt, nextReplyId } from '../session/control.js';
 import { SessionError } from '../session/errors.js';
 import { registration } from '../session/event-reader.js';
 import { TcpChannel } from '../session/tcp-channel.js';
 import { validateDeviceTime } from './device-time.js';
-import { checkSignal, endpoint, type Endpoint } from './options.js';
+import { checkCommKey, checkSignal, endpoint, type Endpoint } from './options.js';
 
 export interface AttendanceStreamOptions extends Endpoint {
+  /** Answer a CONNECT challenge once when opening this subscription. */
+  commKey?: number;
   layout: EventLayout;
   /** Defaults to 'send'. Use 'omit' only for peers known to reject live event ACKs. */
   eventAck?: 'send' | 'omit';
@@ -33,6 +35,7 @@ export class AttendanceStream implements AsyncIterableIterator<AttendanceEvent> 
   private constructor(
     private readonly channel: TcpChannel,
     private readonly sessionId: number,
+    private readonly registrationId: number,
     private readonly layout: EventLayout,
     private readonly capacity: number,
     private readonly timeoutMs: number,
@@ -40,7 +43,8 @@ export class AttendanceStream implements AsyncIterableIterator<AttendanceEvent> 
 
   static async open(options: AttendanceStreamOptions): Promise<AttendanceStream> {
     const { host, port, timeoutMs } = endpoint(options);
-    const { signal, layout, capacity = 64, eventAck = 'send' } = options;
+    const { signal, layout, capacity = 64, eventAck = 'send', commKey } = options;
+    checkCommKey(commKey);
     checkSignal(signal);
     assertEventLayout(layout);
     if (eventAck !== 'send' && eventAck !== 'omit') {
@@ -53,10 +57,11 @@ export class AttendanceStream implements AsyncIterableIterator<AttendanceEvent> 
     const deadline = performance.now() + timeoutMs;
     const channel = new TcpChannel(host, port);
     try {
-      const { sessionId } = await channel.exchange(connectAttempt(deadline), signal);
-      const stream = new AttendanceStream(channel, sessionId, layout, capacity, timeoutMs);
+      const { sessionId, replyId } = await openSession(channel, deadline, commKey, signal);
+      const registrationId = nextReplyId(replyId);
+      const stream = new AttendanceStream(channel, sessionId, registrationId, layout, capacity, timeoutMs);
       channel.listen(sessionId, eventAck === 'send', data => stream.deliver(data), error => stream.interrupt(error));
-      await channel.exchange(registration(sessionId, 1, deadline, true), signal);
+      await channel.exchange(registration(sessionId, registrationId, deadline, true), signal);
       if (stream.failure) throw stream.failure;
       if (signal?.aborted) throw new SessionError('cancelled');
       if (signal) {
@@ -124,8 +129,9 @@ export class AttendanceStream implements AsyncIterableIterator<AttendanceEvent> 
     try {
       if (!this.failure && !this.channel.destroyed) {
         const deadline = performance.now() + this.timeoutMs;
-        await this.channel.exchange(registration(this.sessionId, 2, deadline, false));
-        await this.channel.exchange(exitAttempt(this.sessionId, 3, deadline));
+        const unsubscribeId = nextReplyId(this.registrationId);
+        await this.channel.exchange(registration(this.sessionId, unsubscribeId, deadline, false));
+        await this.channel.exchange(exitAttempt(this.sessionId, nextReplyId(unsubscribeId), deadline));
       }
     } finally {
       await this.channel.destroy();

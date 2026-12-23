@@ -1,4 +1,5 @@
 export { checksum16 } from './checksum.js';
+export { decodeDeviceCapacity, type DeviceCapacity } from './device-capacity.js';
 export { decodeAttendanceEvent, type AttendanceEvent, type EventLayout } from './attendance-event.js';
 export {
   decodeUsers, decodeAttendance, RecordFormatError, type UserLayout, type AttendanceLayout,

@@ -8,18 +8,18 @@
 
 **Alpha preview · Node.js 22+ · ESM · Zero runtime dependencies**
 
-Tested with local peers and an independent simulator. Physical terminal compatibility is unverified, including the F18. This preview has no device write, biometric enrollment or password authentication API.
+Tested with local peers and an independent simulator. Physical terminal compatibility is unverified, including the F18. There are no device writes or biometric enrollment. Version `0.1.0-alpha.2` adds [opt-in communication key support](docs/API.md#communication-key) tested with scripted peers.
 
 ## Install the alpha
 
-Install the [npm alpha](https://www.npmjs.com/package/zkteco-protocol-ts/v/0.1.0-alpha.1) in a Node.js project and run its bundled example without hardware.
+Install the [npm alpha](https://www.npmjs.com/package/zkteco-protocol-ts/) in a Node.js project and run its bundled example without hardware.
 
 ```sh
 npm install zkteco-protocol-ts@alpha
 node node_modules/zkteco-protocol-ts/examples/loopback.mjs
 ```
 
-The example starts a temporary local peer and reads March 1, 2000 at 01:02:03. To pin the release that introduced `eventAck`, use `npm install zkteco-protocol-ts@0.1.0-alpha.1`. The [GitHub prerelease](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.1.0-alpha.1) also includes the verified tarball and its checksum.
+The example starts a temporary local peer and reads March 1, 2000 at 01:02:03. To pin the device information release, use `npm install zkteco-protocol-ts@0.1.0-alpha.2`. The [GitHub prerelease](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.1.0-alpha.2) also includes the verified tarball and its checksum.
 
 ## Run from source
 
@@ -29,9 +29,10 @@ From a source checkout, run these commands with npm.
 npm ci
 npm run demo
 npm run demo:attendance
+npm run demo:info
 ```
 
-The second example matches an attendance record to a user while preserving both the internal UID `4660` and the external ID `"000007"`. Both examples start and close their own loopback peers. To create a local tarball, run `npm run verify` followed by `npm pack --ignore-scripts`.
+The second example matches an attendance record to a user while preserving both the internal UID `4660` and the external ID `"000007"`. The third demonstrates the `0.1.0-alpha.2` device information reads and keeps the serial number out of the output. Each example starts and closes its own loopback peer. To create a local tarball, run `npm run verify` followed by `npm pack --ignore-scripts`.
 
 ## Read from a local test peer
 
@@ -66,6 +67,8 @@ The protocol reserves 31 slots for every month. The core preserves even February
 | Operation | Local scripted peers | Independent TCP simulator |
 | --- | --- | --- |
 | Connect, read clock and exit | Passed | Passed |
+| Device information (alpha.2) | Keyed and bare values, 80- and 92-byte capacity | Bare values and 80-byte capacity passed |
+| Communication key (alpha.2) | Scripted reads and live setup matched the pyzk-style handshake | Rejected both pyzk and the SDK with the same configured test key |
 | Direct user and attendance reads | Passed | Passed for 72-byte users and 40-byte attendance |
 | Buffered transfers | Passed for the supported format | Different chunk format rejected |
 | Live attendance | Passed including interruption and recovery | Default ACK interrupts the stream after one event. With `eventAck: 'omit'`, the stream delivered 100 events. Live packets omit punch state |

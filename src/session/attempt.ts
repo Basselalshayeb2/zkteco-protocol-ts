@@ -8,7 +8,7 @@ const ACK_ERROR = 2001;
 const ACK_UNAUTH = 2005;
 
 type Failure =
-  | { status: 'failed'; reason: 'device-rejected' | 'unexpected-code' | 'auth-required'; code: number }
+  | { status: 'failed'; reason: 'device-rejected' | 'unexpected-code' | 'auth-required' | 'auth-rejected'; code: number }
   | { status: 'failed'; reason: 'bad-magic' | 'bad-length' | 'bad-checksum' | 'bad-time-length'
       | 'bad-ack-length' | 'timeout' | 'disconnected' | 'truncated' | 'bad-transfer' | 'dataset-too-large' };
 

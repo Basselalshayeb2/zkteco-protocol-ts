@@ -27,3 +27,4 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run verify
       - run: npm run demo:attendance
+      - run: npm run demo:info

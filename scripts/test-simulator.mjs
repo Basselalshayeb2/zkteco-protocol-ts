@@ -53,7 +53,7 @@ async function setup(t, overrides = {}, rows = {}) {
       checksumStrict: true, checksumVariant: 'classic', timeZone: 'UTC', readMode: 'direct',
       commKey: 0, ...overrides, tcpHost: host, tcpPort: 0,
     },
-    device: { now }, bus,
+    device: { now, getIdentity: () => ({ name: 'Lab', platform: 'Sample', serial: '000042' }) }, bus,
     store: {
       getUsers: async () => [{ ...user, role: 0, password: '', card: 0 }],
       getAttendance: async () => [record],
@@ -89,6 +89,45 @@ test('challenge stops the handshake', async t => {
   const { device } = await setup(t, { commKey: 1 });
   await assert.rejects(device.getTime(), { code: 'auth-required' });
   await device.close();
+});
+
+test('the pinned peer rejects the pyzk-style AUTH response even with the same synthetic key', async t => {
+  const commKey = 12345;
+  const { endpoint } = await setup(t, { commKey });
+  const device = new TcpDevice({ ...endpoint, commKey });
+  try {
+    await assert.rejects(device.getTime(), { code: 'auth-rejected', responseCode: 2001 });
+  } finally {
+    await device.close();
+  }
+});
+
+test('firmware, bare option values and clock share one connected client', async t => {
+  const { device } = await setup(t);
+  try {
+    assert.equal(await device.getFirmwareVersion(), 'BITS-VIRTUAL-K14 8.0.4.1-2026');
+    assert.equal(await device.getDeviceName(), 'Lab');
+    assert.equal(await device.getPlatform(), 'Sample');
+    assert.equal(await device.getSerialNumber(), '000042');
+    assert.deepEqual(await device.getTime(), time);
+  } finally {
+    await device.close();
+  }
+});
+
+test('80-byte capacity response reports independently configured limits and counts', async t => {
+  const { device } = await setup(t, { userCapacity: 100, templateCapacity: 300, logCapacity: 15000 }, {
+    counts: async () => ({ users: 12, templates: 23, attendance: 456 }),
+  });
+  try {
+    assert.deepEqual(await device.getDeviceCapacity(), {
+      users: { count: 12, capacity: 100, remaining: 88 },
+      fingerprintTemplates: { count: 23, capacity: 300, remaining: 277 },
+      attendanceRecords: { count: 456, capacity: 15000, remaining: 14544 },
+    });
+  } finally {
+    await device.close();
+  }
 });
 
 test('a command rejection leaves the next session usable', async t => {

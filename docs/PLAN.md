@@ -12,9 +12,13 @@ Work in small increments. End each milestone with a reproducible result and a sh
 
 **Exit** — Each disagreement has a reproducible test and a documented support boundary. Recheck the original formats, run the independent peer comparison and verify the packed SDK. An unsupported variant may remain a documented rejection.
 
-| Later target | Scope | Evidence needed |
+### 0.1.0-alpha.2 offline checks complete
+
+Five [device information reads](API.md#device-information) passed offline checks. See [0018](decisions/0018-device-info.md) for the read-only policy and [E024](EVIDENCE.md#e024--device-information--2026-12-23) for evidence. The [opt-in handshake](decisions/0019-session-auth.md) matched the pyzk exchange on a scripted peer. [E025](EVIDENCE.md#e025--challenge-handling--2026-12-23) records the independent simulator's refusal. The next step is bounded recovery for interrupted live subscriptions.
+
+| Target | Scope | Evidence needed |
 | --- | --- | --- |
-| 0.1.0-alpha.2 | Device information and authentication | Evaluate `getFirmwareVersion()`, `getSerialNumber()`, `getDeviceName()`, `getPlatform()` and `getDeviceCapacity()` one at a time. Verify field encoding, unsupported commands and redaction. Test authorized authentication separately, including missing or rejected credentials and cancellation. Keep challenges explicit. |
+| 0.1.0-alpha.2 | Device information and authentication | Test authorized authentication separately, including missing or rejected credentials and cancellation. Keep challenges explicit. |
 | 0.1.0-alpha.3 | Connection recovery and diagnostics | Demonstrate bounded, cancellable reconnect, re-registration and visible gaps under repeated interruptions. Keep diagnostics opt-in and redact identifiers, credentials and packet contents. |
 | 0.2.0-alpha.0 | User management and fingerprint enrollment | Start in the [isolated lab](decisions/0014-enrollment-lab.md). Compare internal UID and external ID resolution, capture stages, acknowledgements, cancellation, uncertain completion and recovery. Preserve existing templates. Require separate approval and disposable identities for hardware writes. |
 | 0.3.0-alpha.0 | UDP transport | Demonstrate a device need. Share pure codecs and test datagram boundaries, loss, reordering and duplicates independently of TCP. Keep transport selection explicit. |

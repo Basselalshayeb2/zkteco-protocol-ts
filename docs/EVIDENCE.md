@@ -257,6 +257,32 @@ The extra bytes matched one length and one zero word per range. With a synthetic
 
 **Checks.** `npm run verify` passed 144 library and 21 lab tests, 48 packed files, both TypeScript consumers and the demo. All ten independent simulator cases passed, including expected failures.
 
+## E023 | Live acknowledgement prerelease | 2026-12-23
+
+[GitHub prerelease v0.1.0-alpha.1](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.1.0-alpha.1) points to `00967e2d6ad62fe08517d29952fad99608c804a8`. [Main CI](https://github.com/Basselalshayeb2/zkteco-protocol-ts/actions/runs/51306230518) and [tag CI](https://github.com/Basselalshayeb2/zkteco-protocol-ts/actions/runs/51306552384) passed. Local verification of the clean source passed 144 library, 21 lab and ten simulator cases. The package was built from an isolated copy with the private flag removed. A clean local install checked all 48 files, both imports, a rejected acknowledgement mode and the clock example. An anonymous download of the attached archive matched SHA-256 `86a9e491ad5e309968342d2e71164ddf7523df6d007b2d5eb4ab8f53998da6cb`.
+
+Separate fresh projects installed the GitHub asset and [npm version 0.1.0-alpha.1](https://registry.npmjs.org/zkteco-protocol-ts/0.1.0-alpha.1) via `@alpha`. Both lockfiles matched the archive integrity and all 48 installed files matched byte for byte. All ten simulator cases passed against each installation after adjusting only the test runner's relative internal module paths. [CI for the GitHub installation notes](https://github.com/Basselalshayeb2/zkteco-protocol-ts/actions/runs/51308807467) passed.
+
+The registry recorded publication at 2026-12-23 22:03:35 UTC (December 24 in Moscow). `alpha` advanced to this release while `latest` stayed at `0.1.0-alpha.0`. Registry SHA-512 integrity is `sha512-nkdvypYXeX+8BYu2ZAszXSWeFT2NbOpgXZZOxyGRBtaAzlF92TuggmZVqw1zT6oCQqNFL6SpX+YBR5XqjgLGCQ==`.
+
+## E024 | Device information | 2026-12-23
+
+**Sources.** The [2006 manual](https://www.scribd.com/document/54798939/Communication-Protocol-Manual-CMD) lists GET_VERSION 1100, OPTIONS_RRQ 11 and GET_FREE_SIZES 50 in its command table. The F19 notes show [NUL-terminated firmware](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/sections/terminal.md#L394-L402), [keyed option replies](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/sections/terminal.md#L189-L242) and [92-byte status with input disabled](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/sections/terminal.md#L84-L125). The compared [pyzk text reads](https://github.com/fananimi/pyzk/blob/1af361a00a662fafa56700e6bc5806afe0199c3c/zk/base.py#L399-L465) and [size read](https://github.com/fananimi/pyzk/blob/1af361a00a662fafa56700e6bc5806afe0199c3c/zk/base.py#L601-L631) use individual commands. Installed pyzk 0.9 (E002 hash, `base.py` lines 429–469, 486–501 and 652–682) handles a base of 20 signed integers and an optional three-word extension. [Decision 0018](decisions/0018-device-info.md) describes the SDK's stricter size and text policies.
+
+**Independent comparison.** The [pinned TCP engine](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L413-L451) returns bare option values and unsigned counts. A one-off pyzk 0.9 TCP session with ping disabled matched the SDK's firmware, name, platform, zero-padded synthetic serial and all nine 80-byte counters on the same configured engine. No client disabled input. The [runner](../scripts/test-simulator.mjs) exercises these replies without Python. A separate [scripted peer](../test/device-info.test.js) covers keyed values, exact requests, fragmentation, malformed replies, redacted errors, cancellation, refusal, unsupported commands and the 92-byte extension. The synthetic rows use distinct counters to catch offset mistakes.
+
+**Verification.** All 156 library tests, 21 lab tests and twelve simulator cases passed, as did the 54-file package check, both TypeScript consumers and the three loopback examples. No physical device or protected terminal was accessed.
+
+## E025 | Challenge handling | 2026-12-23
+
+**Sources.** The [2006 manual](https://www.scribd.com/document/54798939/Communication-Protocol-Manual-CMD), p. 9, identifies the connection authorization operation. The [community command list](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/protocol.md#L206) identifies AUTH 1102. The compared pyzk [response function](https://github.com/fananimi/pyzk/blob/1af361a00a662fafa56700e6bc5806afe0199c3c/zk/base.py#L20-L53) and [connect sequence](https://github.com/fananimi/pyzk/blob/1af361a00a662fafa56700e6bc5806afe0199c3c/zk/base.py#L339-L360) provide the implementation baseline. The manual alone does not establish response bytes.
+
+**Scripted comparison.** Installed pyzk 0.9 (E002 hash, `base.py` functions starting at lines 23 and 359) ran against a temporary loopback peer using a synthetic key and session 0x1234. One CONNECT, AUTH, firmware read and EXIT used reply IDs 0, 1, 2 and 3. The [SDK tests](../test/auth.test.js) check the same complete AUTH frame, a second synthetic session ID, normal unchallenged success, default refusal without a key, cancellation, malformed data and explicit rejection. The scripted stream checks registration, event acknowledgement and shutdown IDs separately.
+
+**Independent mismatch.** With the same synthetic setting on both ends, pyzk failed during connection and the [pinned engine](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L380-L397) logged a failed authorization. Its [response computation](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L43-L57) differs from pyzk. The SDK also received rejection 2001 and stopped. [Decision 0019](decisions/0019-session-auth.md) retains the single pyzk-compatible response and makes no hardware support claim.
+
+**Final offline checks for the local preview.** A clean copy on Windows with Node 22.23.4 passed 166 library and 21 lab tests, 13 independent simulator checks including expected refusals, both TypeScript consumers, three loopback examples and the 56-file tarball check. A separate install of that archive passed all 22 new information and authentication tests. Node 24.11.1 passed all 187 compiled tests and the 13 simulator checks. Stress reruns completed 600 listener interruptions and a 127-range transfer test with 100,000 attendance rows and 58,254 users. This is local verification only.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
@@ -264,6 +290,8 @@ The [first clock check](CLOCK-CHECK.md) remains pending explicit device and oper
 | Model | Firmware | Transport | Operation | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
 | F18 | Unknown | Unverified | Read device time | Pending | E001–E011 are offline only |
+| F18 | Unknown | Unverified | Read device information | Pending | E024 is offline only |
+| F18 | Unknown | Unverified | Connection authentication | Pending | E025 is offline only |
 | F18 | Unknown | Unverified | Read users and attendance | Pending | E012 is synthetic only |
 | F18 | Unknown | Unverified | Live attendance | Pending | E013, E020 and E022 are offline only |
 | F18 | Unknown | Unverified | Enrollment and voice | No hardware implementation | E014 models outcomes only |

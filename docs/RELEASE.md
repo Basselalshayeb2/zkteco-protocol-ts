@@ -1,5 +1,11 @@
 # Release status and verification
 
+## 0.1.0-alpha.2
+
+This version adds five device information reads and an experimental response to connection challenges. See [the comparison results](SIMULATORS.md) and [security guidance](../SECURITY.md). The simulator rejected both clients during authentication. No physical device was tested.
+
+## 0.1.0-alpha.1
+
 The [0.1.0-alpha.1 GitHub prerelease](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.1.0-alpha.1) adds a per-stream acknowledgement option. See the [changelog](../CHANGELOG.md), [API reference](API.md#listen-for-events) and [independent simulator results](SIMULATORS.md). Physical terminal compatibility remains unverified.
 
 The [npm release](https://www.npmjs.com/package/zkteco-protocol-ts/v/0.1.0-alpha.1) was published under `alpha`. At publication `latest` remained on `0.1.0-alpha.0`. Use the [alpha installation example](../README.md#install-the-alpha) or pin `zkteco-protocol-ts@0.1.0-alpha.1` for reproducibility.

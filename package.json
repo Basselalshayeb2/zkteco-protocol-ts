@@ -1,6 +1,6 @@
 {
   "name": "zkteco-protocol-ts",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "license": "MIT",
   "description": "Independent ZKTeco SDK for Node.js and TypeScript. Read attendance logs, live events, users and device time over TCP.",
   "keywords": [
@@ -43,6 +43,7 @@
     "check": "npm run typecheck && npm test && npm run test:lab",
     "demo": "npm run build && node examples/loopback.mjs",
     "demo:attendance": "npm run build && node examples/attendance.mjs",
+    "demo:info": "npm run build && node examples/device-info.mjs",
     "test:simulator": "npm run build && node scripts/test-simulator.mjs",
     "check:package": "npm run build && node scripts/check-package.mjs",
     "verify": "npm run check && node scripts/check-package.mjs",

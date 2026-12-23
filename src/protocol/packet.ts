@@ -3,11 +3,12 @@ import { checksum16 } from './checksum.js';
 const HEADER_BYTES = 8;
 const CHECKSUM_OFFSET = 2;
 export const MAX_CHUNK_BYTES = 0xffc0;
-export type PacketProfile = 'control' | 'bulk' | 'event';
+export type PacketProfile = 'control' | 'bulk' | 'event' | 'info';
 
 export function packetLimit(profile: PacketProfile): number {
   if (profile === 'bulk') return HEADER_BYTES + MAX_CHUNK_BYTES;
   if (profile === 'event') return HEADER_BYTES + 52;
+  if (profile === 'info') return HEADER_BYTES + 1024;
   return HEADER_BYTES + 4;
 }
 

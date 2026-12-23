@@ -6,6 +6,12 @@ export interface Endpoint {
   timeoutMs?: number;
 }
 
+export function checkCommKey(value?: number): void {
+  if (value !== undefined && (!Number.isInteger(value) || value <= 0 || value > 0xffffffff)) {
+    throw new RangeError('Expected a positive 32-bit communication key');
+  }
+}
+
 /** JavaScript callers can bypass the static AbortSignal type. Check before allocating IDs. */
 export function checkSignal(signal?: AbortSignal): void {
   if (signal !== undefined && !(signal instanceof AbortSignal)) {

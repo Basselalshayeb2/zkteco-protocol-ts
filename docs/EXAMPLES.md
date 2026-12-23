@@ -63,7 +63,28 @@ async function readLoopback(port, signal) {
 
 The first read opens TCP lazily. Pass an explicit host. The port defaults to 4370 and `timeoutMs` to 5000. With `retryOnTimeout` enabled by default, the first half covers setup and the initial read. One timed-out read can retry within the remaining budget on a fresh socket. Overlapping calls fail with `busy`. Close is terminal and idempotent.
 
-`InvalidDeviceTimeError.fields` preserves impossible dates and years outside 2000–2099. `SessionError.code` distinguishes timeouts, cancellation, connection errors and device failures. A challenge returns `auth-required`. The library does not attempt authentication. Read the [session assumptions](decisions/0011-tcp-session.md) before considering hardware.
+`InvalidDeviceTimeError.fields` preserves impossible dates and years outside 2000–2099. `SessionError.code` distinguishes timeouts, cancellation, connection errors and device failures. The example omits credentials and stops with `auth-required` on challenge. See the [communication key contract](API.md#communication-key) and [synthetic handshake tests](../test/auth.test.js) for the opt-in behavior.
+
+## Read device information
+
+In the source checkout for `0.1.0-alpha.2` or later, run `npm run demo:info`. The [loopback example](../examples/device-info.mjs) reads all five fields in order. It checks the synthetic serial without printing it. In an application, request only the fields you need.
+
+```js
+import { TcpDevice } from 'zkteco-protocol-ts';
+
+export async function inspectLocalPeer(port, signal) {
+  const device = new TcpDevice({ host: '127.0.0.1', port });
+  try {
+    const firmware = await device.getFirmwareVersion({ signal });
+    const { users } = await device.getDeviceCapacity({ signal });
+    return { firmware, users };
+  } finally {
+    await device.close();
+  }
+}
+```
+
+See the [capacity and identity contracts](API.md#device-information) for supported formats and limitations.
 
 ## Read records and events
 
