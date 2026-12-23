@@ -1,6 +1,6 @@
 ﻿# Architecture
 
-[Decision 0001](decisions/0001-core-and-sdk.md) fixes the two intended audiences. One private ESM package exposes the [SDK](../src/index.ts) and [protocol core](../src/protocol/index.ts). The [consumer checks](../test/package) compile each entry point from the packed artifact.
+[Decision 0001](decisions/0001-core-and-sdk.md) fixes the two intended audiences. One ESM package exposes the [SDK](../src/index.ts) and [protocol core](../src/protocol/index.ts). The [consumer checks](../test/package) compile each entry point from the packed artifact.
 
 ## Dependency direction
 

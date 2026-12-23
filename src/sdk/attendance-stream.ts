@@ -12,6 +12,8 @@ import { checkSignal, endpoint, type Endpoint } from './options.js';
 
 export interface AttendanceStreamOptions extends Endpoint {
   layout: EventLayout;
+  /** Defaults to 'send'. Use 'omit' only for peers known to reject live event ACKs. */
+  eventAck?: 'send' | 'omit';
   /** Maximum unconsumed events, 1 to 4096. Defaults to 64. */
   capacity?: number;
   /** Aborting terminates the dedicated socket, including any pending next(). */
@@ -38,9 +40,12 @@ export class AttendanceStream implements AsyncIterableIterator<AttendanceEvent> 
 
   static async open(options: AttendanceStreamOptions): Promise<AttendanceStream> {
     const { host, port, timeoutMs } = endpoint(options);
-    const { signal, layout, capacity = 64 } = options;
+    const { signal, layout, capacity = 64, eventAck = 'send' } = options;
     checkSignal(signal);
     assertEventLayout(layout);
+    if (eventAck !== 'send' && eventAck !== 'omit') {
+      throw new TypeError('Invalid event acknowledgement mode');
+    }
     if (!Number.isInteger(capacity) || capacity < 1 || capacity > 4096) {
       throw new RangeError('Invalid event capacity');
     }
@@ -50,7 +55,7 @@ export class AttendanceStream implements AsyncIterableIterator<AttendanceEvent> 
     try {
       const { sessionId } = await channel.exchange(connectAttempt(deadline), signal);
       const stream = new AttendanceStream(channel, sessionId, layout, capacity, timeoutMs);
-      channel.listen(sessionId, data => stream.deliver(data), error => stream.interrupt(error));
+      channel.listen(sessionId, eventAck === 'send', data => stream.deliver(data), error => stream.interrupt(error));
       await channel.exchange(registration(sessionId, 1, deadline, true), signal);
       if (stream.failure) throw stream.failure;
       if (signal?.aborted) throw new SessionError('cancelled');

@@ -19,7 +19,7 @@ npm install zkteco-protocol-ts@alpha
 node node_modules/zkteco-protocol-ts/examples/loopback.mjs
 ```
 
-To reproduce the first release exactly, use `npm install zkteco-protocol-ts@0.1.0-alpha.0`. The example starts a temporary local peer and reads March 1, 2000 at 01:02:03.
+To pin the live acknowledgement preview, use `npm install zkteco-protocol-ts@0.1.0-alpha.1`. The example starts a temporary local peer and reads March 1, 2000 at 01:02:03.
 
 ## Run from source
 
@@ -68,7 +68,7 @@ The protocol reserves 31 slots for every month. The core preserves even February
 | Connect, read clock and exit | Passed | Passed |
 | Direct user and attendance reads | Passed | Passed for 72-byte users and 40-byte attendance |
 | Buffered transfers | Passed for the supported format | Different chunk format rejected |
-| Live attendance | Passed including interruption and recovery | First event delivered, then stream interrupted after ACK |
+| Live attendance | Passed including interruption and recovery | Default ACK interrupts the stream after one event. With `eventAck: 'omit'`, the stream delivered 100 events. Live packets omit punch state |
 
 Do not treat transport acknowledgements as proof of durable event storage. A disconnected listener can miss events. A fresh subscription may receive duplicates. The SDK leaves recovery and reconciliation to the caller. Read [security guidance](SECURITY.md) before considering device access.
 
@@ -82,7 +82,7 @@ The most useful feedback is a reproducible difference for one operation. Report 
 
 - [Examples and stress checks](docs/EXAMPLES.md) · [Simulator instructions](docs/SIMULATORS.md)
 - [Contributing](CONTRIBUTING.md) · [Protocol evidence](docs/EVIDENCE.md) · [Sources](docs/REFERENCES.md)
-- [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/PLAN.md) · [Release status](docs/RELEASE.md)
+- [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/PLAN.md#public-sdk-roadmap) · [Changelog](CHANGELOG.md) · [Release status](docs/RELEASE.md)
 
 ## License
 

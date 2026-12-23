@@ -61,11 +61,17 @@ export class TcpChannel {
     return this.socket.destroyed;
   }
 
-  listen(sessionId: number, deliver: (data: Uint8Array) => void, interrupted: (error: Error) => void): void {
+  listen(
+    sessionId: number,
+    acknowledgeEvents: boolean,
+    deliver: (data: Uint8Array) => void,
+    interrupted: (error: Error) => void,
+  ): void {
     if (this.destroyed) throw new SessionError('disconnected');
     if (this.events || this.pending) throw new SessionError('busy');
     this.interrupted = interrupted;
-    this.events = new EventReader(sessionId, deliver, bytes => this.socket.write(bytes), packet => {
+    const writeAck = acknowledgeEvents ? (bytes: Uint8Array) => this.socket.write(bytes) : undefined;
+    this.events = new EventReader(sessionId, deliver, writeAck, packet => {
       if (!this.pending) throw new SessionError('unexpected-event');
       this.pending.control(packet);
     });

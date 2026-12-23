@@ -5,7 +5,9 @@ export type EventLayout = 'event12' | 'event32' | 'event36' | 'event52';
 
 export interface AttendanceEvent {
   userId: string;
+  /** First raw byte of the verification and punch pair. */
   verification: number;
+  /** Second raw byte. A peer using 16-bit verification sends its high byte here. */
   punch: number;
   time: DeviceTime;
 }

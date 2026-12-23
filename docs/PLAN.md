@@ -2,6 +2,30 @@
 
 Work in small increments. End each milestone with a reproducible result and a short note on what remains unknown. These are engineering checkpoints, not release promises.
 
+## Public SDK roadmap
+
+**[0.1.0-alpha.1](RELEASE.md) — protocol compatibility, offline checks complete.** The versions below are planning targets. Each release needs a separate review and publication decision.
+
+1. **Live attendance acknowledgements — implemented offline.** Keep the documented success reply by default. Allow an explicit opt-out for the [pinned simulator](SIMULATORS.md). Verify continued delivery, rejection of stray replies and clean shutdown in both modes. See [decision 0017](decisions/0017-event-ack.md).
+2. **Buffered downloads — investigated offline.** The [session probes](SIMULATORS.md) reproduced the simulator's nine-byte offer and prefixed ranges for both datasets. The public SDK still rejects that variant. [E021](EVIDENCE.md#e021--buffered-downloads--2026-12-23) records the limits of the evidence. Revisit support with an independent implementation or a designated device showing the same packet boundaries.
+3. **Live field meanings — investigated offline.** The simulator omits state in live events. The SDK preserves both raw bytes as pyzk does. [E022](EVIDENCE.md#e022--live-and-stored-attendance-fields--2026-12-23) records the comparison. Verify direction separately for each model, firmware and operation.
+
+**Exit** — Each disagreement has a reproducible test and a documented support boundary. Recheck the original formats, run the independent peer comparison and verify the packed SDK. An unsupported variant may remain a documented rejection.
+
+| Later target | Scope | Evidence needed |
+| --- | --- | --- |
+| 0.1.0-alpha.2 | Device information and authentication | Evaluate `getFirmwareVersion()`, `getSerialNumber()`, `getDeviceName()`, `getPlatform()` and `getDeviceCapacity()` one at a time. Verify field encoding, unsupported commands and redaction. Test authorized authentication separately, including missing or rejected credentials and cancellation. Keep challenges explicit. |
+| 0.1.0-alpha.3 | Connection recovery and diagnostics | Demonstrate bounded, cancellable reconnect, re-registration and visible gaps under repeated interruptions. Keep diagnostics opt-in and redact identifiers, credentials and packet contents. |
+| 0.2.0-alpha.0 | User management and fingerprint enrollment | Start in the [isolated lab](decisions/0014-enrollment-lab.md). Compare internal UID and external ID resolution, capture stages, acknowledgements, cancellation, uncertain completion and recovery. Preserve existing templates. Require separate approval and disposable identities for hardware writes. |
+| 0.3.0-alpha.0 | UDP transport | Demonstrate a device need. Share pure codecs and test datagram boundaries, loss, reordering and duplicates independently of TCP. Keep transport selection explicit. |
+| 1.0.0 | Stable SDK | Publish a supported model, firmware, transport and operation matrix backed by designated hardware, tested recovery and cleanup, a stable API contract and upgrade guidance. |
+
+### Ongoing release and community work
+
+- Give each supported operation a runnable example, actionable errors and a compatibility entry. Update the [changelog](../CHANGELOG.md) with behavior changes, migration steps and known limitations before tagging.
+- Triage [compatibility reports](../.github/ISSUE_TEMPLATE/compatibility.md) by operation. Separate stored history, live delivery and enrollment even on the same terminal. Ask for the exact library version, transport and last successful step. Keep unconfirmed reports separate from the [hardware matrix](EVIDENCE.md#hardware-matrix).
+- Keep a public issue backlog as feedback arrives. Good first issues include a synthetic example or a regression fixture with independently documented expected bytes. Application adapters and migrations stay outside this SDK.
+
 ## 0. Establish the first protocol claim | complete
 
 [E001–E004](EVIDENCE.md) document the synthetic exchange and open hardware questions. [Decision 0006](decisions/0006-device-calendar.md) records the calendar policy.
@@ -69,7 +93,3 @@ The [source repository](https://github.com/Basselalshayeb2/zkteco-protocol-ts) i
 ## 7. Device validation | deferred
 
 When a test terminal is available, begin with the [one-read procedure](CLOCK-CHECK.md). Verify each operation independently before claiming compatibility. Revisit mismatched transfer headers and event acknowledgements with independent evidence. Use a second device to validate capability boundaries before adding general configuration machinery.
-
-## Ideas to revisit
-
-- A second transport, optional diagnostics with redaction, and application-specific adapters maintained outside the SDK.

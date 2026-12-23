@@ -59,6 +59,16 @@ The record width must come from evidence about the source device. Divisibility a
 
 Text IDs retain leading zeros and must contain printable ASCII before the first NUL. No lookup fills missing fields. Verification and punch are raw bytes. Do not infer access decisions from them.
 
+| Layout | `verification` offset | `punch` offset |
+| --- | ---: | ---: |
+| `attendance8` | 2 | 7 |
+| `attendance16` | 8 | 9 |
+| `attendance40` | 26 | 31 |
+| `event12` | 4 | 5 |
+| `event32`, `event36`, `event52` | 24 | 25 |
+
+Offsets start at zero within one stored row or live payload. The four-byte history dataset count and packet headers are excluded.
+
 Bulk reads accept at most 4 MiB including the four-byte prefix and at most 100,000 rows. A buffered transfer requires a successful release before returning rows. An interrupted read can leave remote cleanup uncertain. The SDK has no attendance deletion operation.
 
 ## Listen for events
@@ -80,7 +90,11 @@ export async function listen(port, signal, onEvent) {
 
 Use a dedicated connection. The endpoint options above apply except `retryOnTimeout`. The timeout covers opening and closing exchanges. A quiet stream can wait indefinitely. Supply a signal to stop it. A single pending `next()` is allowed. Each event carries `userId`, `verification`, `punch` and `time`.
 
+**Treat live punch direction as unknown until verified for that device and firmware.** The SDK reads two independent bytes, following pyzk. Some peers use both bytes for one little-endian verification value. For example, the tested simulator emits `02 00` for verification 2 with either stored state 0 or 1. In both cases the SDK returns `punch: 0`. Changing the ACK option cannot recover the missing state. Use stored history for direction only after verifying its state codes separately.
+
 Capacity defaults to 64 and accepts 1 through 4096 queued events. An interruption discards the queue and rejects iteration. Clean close discards pending events and requests unregistration and EXIT. Acknowledgement means the client accepted the packet. It says nothing about durable application storage. Preserve duplicates until application-level reconciliation. After an interruption, record a potential gap before explicitly reopening.
+
+**Live acknowledgements.** Since `0.1.0-alpha.1`, `eventAck` defaults to `'send'`, preserving the behavior of `0.1.0-alpha.0`. Set `eventAck: 'omit'` only for a peer known to reject live event ACKs. A peer requiring them may stop sending or repeat events. Other values reject with `TypeError` before connecting. The option affects only this subscription's per-event writes. Registration, shutdown and unexpected control reply checks remain active. There is no automatic mode switch.
 
 ## Handle failures
 

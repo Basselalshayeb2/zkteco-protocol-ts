@@ -11,6 +11,8 @@ Please use synthetic examples only. Leave out serial numbers, addresses, real id
 - SDK revision and Node version
 - Device model and firmware, or simulator name and exact revision
 - Transport, operation and selected record layout
+- For live events, ACK mode and how many events arrived before interruption
+- If comparing libraries, exact versions and the last successful step for each
 
 ## Observation
 

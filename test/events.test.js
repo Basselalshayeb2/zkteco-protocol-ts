@@ -60,12 +60,67 @@ test('event widths are explicit and use individual calendar bytes', () => {
   assert.throws(() => decodeAttendanceEvent(payload(), 'guess'), RecordFormatError);
 });
 
+test('live layouts preserve two independent raw bytes without masking or inferring a punch', () => {
+  for (const [width, offset] of [[12, 4], [32, 24], [36, 24], [52, 24]]) {
+    const bytes = payload(width);
+    for (const [verification, punch] of [[2, 0], [2, 1], [0xfe, 0x81]]) {
+      bytes.set([verification, punch], offset);
+      const event = decodeAttendanceEvent(bytes, 'event' + width);
+      assert.equal(event.verification, verification);
+      assert.equal(event.punch, punch);
+      assert.deepEqual(event.time, expected.time);
+    }
+  }
+});
+
 test('routes events on both sides of the registration reply and acknowledges with assigned session ID', async t => {
   const { peer, stream } = await setup(t, socket => socket.write(Buffer.concat([event, registered, other])));
   assert.deepEqual(await stream.next(), { done: false, value: expected });
   assert.equal((await stream.next()).value.userId, '000008');
   await stream.close();
   assert.deepEqual(peer.requests, [wire.connect, register, eventAck, eventAck, unregister, wire.exit3]);
+});
+
+test('explicit send releases a peer that waits for the exact ACK before its next event', { timeout: 5000 }, async t => {
+  let acks = 0;
+  const peer = await loopback(t, (socket, hex) => {
+    if (hex === wire.connect) return socket.write(wire.ready, 'hex');
+    if (hex === register) return socket.write(Buffer.concat([registered, event]));
+    if (hex === unregister) return socket.write(wire.bye, 'hex');
+    if (hex === wire.exit3) return socket.write(wire.bye3, 'hex');
+    assert.equal(hex, eventAck);
+    if (++acks === 1) socket.write(other);
+  });
+  const stream = await AttendanceStream.open({
+    host: peer.host, port: peer.port, layout: 'event32', eventAck: 'send', signal: t.signal,
+  });
+  try {
+    assert.equal((await stream.next()).value.userId, '000007');
+    assert.equal((await stream.next()).value.userId, '000008');
+  } finally {
+    await stream.close();
+  }
+  assert.deepEqual(peer.requests, [wire.connect, register, eventAck, eventAck, unregister, wire.exit3]);
+});
+
+test('omit suppresses only event ACKs, including events before the registration reply', async t => {
+  const { peer, stream } = await setup(t, socket =>
+    socket.write(Buffer.concat([event, registered, event, other])), { eventAck: 'omit' });
+  for (const id of ['000007', '000007', '000008']) {
+    assert.equal((await stream.next()).value.userId, id);
+  }
+  await stream.close();
+  assert.deepEqual(peer.requests, [wire.connect, register, unregister, wire.exit3]);
+});
+
+test('omit still rejects an unsolicited ACK_UNKNOWN after an event', async t => {
+  const { peer, stream, socket } = await setup(t, undefined, { eventAck: 'omit' });
+  socket.write(event);
+  assert.deepEqual((await stream.next()).value, expected);
+  socket.write(peerPacket(65535, 0));
+  await assert.rejects(stream.next(), { code: 'unexpected-event' });
+  await stream.close();
+  assert.deepEqual(peer.requests, [wire.connect, register]);
 });
 
 test('coalesced duplicates are delivered in order and early loop exit unsubscribes', async t => {
@@ -119,6 +174,9 @@ test('invalid stream options are rejected before connecting', async t => {
   await assert.rejects(AttendanceStream.open({ ...options, capacity: 0 }), RangeError);
   await assert.rejects(AttendanceStream.open({ ...options, capacity: 4097 }), RangeError);
   await assert.rejects(AttendanceStream.open({ ...options, layout: ['event12'] }), RecordFormatError);
+  for (const eventAck of [null, false, 'auto', ['omit']]) {
+    await assert.rejects(AttendanceStream.open({ ...options, eventAck }), TypeError);
+  }
   assert.equal(peer.connections, 0);
 });
 

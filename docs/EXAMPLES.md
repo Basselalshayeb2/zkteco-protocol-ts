@@ -73,7 +73,7 @@ Choose the layout from evidence about the target firmware. The same byte count c
 | --- | --- | --- |
 | `device.getUsers({ layout, encoding, signal })` | `user72`, `user28` | UID, external user ID, name |
 | `device.getAttendance({ layout, signal })` | `attendance40`, `attendance16`, `attendance8` | Available IDs, raw verification and punch bytes, local time |
-| `AttendanceStream.open({ host, port, layout, capacity, signal })` | `event12`, `event32`, `event36`, `event52` | Async iterator of external ID, verification, punch and local time |
+| `AttendanceStream.open({ host, port, layout, capacity, signal, eventAck })` | `event12`, `event32`, `event36`, `event52` | Async iterator of external ID, verification, punch and local time. See [live ACK option](API.md#listen-for-events) |
 
 Name encoding defaults to strict UTF-8. Text IDs are printable ASCII. Numeric ID layouts cannot preserve leading zeros. Invalid records raise `RecordFormatError`. History and user reads use the full timeout once. They never disable the device. Buffered transfers request remote buffer release before returning data. Cleanup after a lost connection is uncertain.
 

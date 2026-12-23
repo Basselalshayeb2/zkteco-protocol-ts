@@ -1,12 +1,12 @@
 # Release status and verification
 
-Published 2026-12-22. The [source preview](https://github.com/Basselalshayeb2/zkteco-protocol-ts) and [npm version 0.1.0-alpha.0](https://www.npmjs.com/package/zkteco-protocol-ts/v/0.1.0-alpha.0) are public. Hardware support is unverified.
+Version `0.1.0-alpha.1` adds a per-stream acknowledgement option. See the [changelog](../CHANGELOG.md), [API reference](API.md#listen-for-events) and [independent simulator results](SIMULATORS.md). Use `npm install zkteco-protocol-ts@alpha` for the alpha channel. Physical terminal compatibility remains unverified.
 
 ## Project identity
 
 The unscoped npm name is `zkteco-protocol-ts`. Both the SDK and the `/core` entry point ship in one package. For the exact first release, use `npm install zkteco-protocol-ts@0.1.0-alpha.0`. At publication both `alpha` and `latest` resolved to this experimental version. See [E019](EVIDENCE.md#e019--first-npm-alpha--2026-12-22).
 
-The source manifest retains `private: true` to prevent accidental publication. The release copy used the verified package files with that field removed. The GitHub prerelease also includes README badges added after npm publication. Verify the public tarball using the [recorded registry integrity value](EVIDENCE.md#e019--first-npm-alpha--2026-12-22).
+The source manifest retains `private: true` to prevent accidental publication. The first release copy used the verified package files with that field removed. The first GitHub prerelease also includes README badges added after npm publication. Verify the first tarball using the [recorded registry integrity value](EVIDENCE.md#e019--first-npm-alpha--2026-12-22).
 
 The GitHub About settings match the package metadata.
 

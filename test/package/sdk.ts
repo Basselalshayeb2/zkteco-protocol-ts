@@ -21,8 +21,8 @@ async function consume(port: number, signal: AbortSignal) {
   }
 }
 
-async function listen(port: number, signal: AbortSignal) {
-  const stream = await AttendanceStream.open({ host: '127.0.0.1', port, signal, layout: 'event32' });
+async function listen(port: number, signal: AbortSignal, eventAck: 'send' | 'omit' = 'send') {
+  const stream = await AttendanceStream.open({ host: '127.0.0.1', port, signal, layout: 'event32', eventAck });
   try {
     for await (const event of stream) {
       const item: AttendanceEvent = event;

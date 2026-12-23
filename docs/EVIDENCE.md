@@ -205,6 +205,58 @@ Verification passed 140 library tests and 21 simulator lab tests before publicat
 
 Published SHA-512 integrity is `sha512-mSVE9B4wus9yACu5TRcPxCpMCZB9bWsrxmnM2wX0Y0T3y68zWFDIjHsbbAd9dZ2aKfI/mWjpLh5C2qk9raBgQQ==`.
 
+## E020 | Live event acknowledgements | 2026-12-23
+
+**Documented.** The [2006-12-01 manual](https://www.scribd.com/document/54798939/Communication-Protocol-Manual-CMD), §4, p. 19 in the indexed transcription, identifies the incoming session word as the event type and calls for a success reply. The outgoing IDs are clearer in the [community F19 exchange](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/sections/realtime.md#L35-L40). It uses `CMD_ACK_OK`, the assigned session ID and reply zero.
+
+**Implementation comparison.** [Upstream pyzk's ACK builder](https://github.com/fananimi/pyzk/blob/1af361a00a662fafa56700e6bc5806afe0199c3c/zk/base.py#L254-L267) and [live receive loop](https://github.com/fananimi/pyzk/blob/1af361a00a662fafa56700e6bc5806afe0199c3c/zk/base.py#L1270-L1283) support sending a reply. In a one-off Python 3.10 experiment with installed pyzk 0.9 (E002 hash, `base.py` lines 275–285 and 1282–1294), a fake socket supplied one synthetic frame per receive. With assigned session `0x1234`, two events yielded two IDs and two writes matching the [fixed ACK fixture](../test/fixtures/session.js), `5050827d08000000d007fbe534120000`. Command 65535 followed by one event yielded only one ID but still two identical writes. This demonstrates a risk in acknowledging every receive before classifying it.
+
+In the integrity-checked npm archives of node-zklib [1.0.0](https://registry.npmjs.org/node-zklib/1.0.0) and [1.3.0](https://registry.npmjs.org/node-zklib/1.3.0), `zklibtcp.js` lines 423–439 and 472–489 respectively, `getRealTimeLogs` writes registration and calls a callback without a per-event ACK. This is source inspection only. Neither live implementation establishes how stored log reads or enrollment behave.
+
+**Reproduced.** The [independent peer](SIMULATORS.md) at `7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd` rejected command 2000 after one event. The new sequential test first failed with `unexpected-event`. Changing only the stream's ACK policy to `'omit'` allowed 100 distinct events in order, no unhandled commands and successful close. All six peer checks passed, including expected refusals. The live punch discrepancy and nine-byte transfer rejection remain.
+
+The [loopback regressions](../test/events.test.js) include a peer that withholds event two until the exact ACK arrives, events around registration, strict unsolicited reply handling in omit mode and invalid options before connection. On Windows with Node 22.23.4, `npm run verify` passed 143 library and 21 lab tests, 48 packed files, both TypeScript consumers and the demo. Default mode passed `npm run stress:recovery` with 600 interruptions and `npm run stress:events -- 4 5` with 2,080 deliveries and matching ACKs.
+
+**Limit.** [Decision 0017](decisions/0017-event-ack.md) keeps the default. Firmware might wait for an ACK or repeat an event. No physical terminal was tested.
+
+## E021 | Buffered downloads | 2026-12-23
+
+**Sources.** The [2006 manual](https://www.scribd.com/document/54798939/Communication-Protocol-Manual-CMD), pp. 9–10, describes PREPARE, DATA and FREE_DATA. Searches of the indexed copy for 1503, 1504 and CMD_DATA_WRRQ did not establish the offer layout. The [F19 notes](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/sections/ex_data.md#L23-L69) describe a 13-byte offer with two observed equal sizes and a final unknown word. Their eight-byte preparation payload arrives as a separate command before DATA and an empty ACK. Equality of both sizes on every firmware remains unproven.
+
+**Why the Node library comparison is inconclusive.** The [simulator targets node-zklib 1.3.0](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/README.md#L44-L47). In the [integrity-checked npm archive](https://registry.npmjs.org/node-zklib/1.3.0), `zklibtcp.js` lines 240–318 read only the first size, accumulate packet payloads and remove eight bytes from the accumulated range. See also the [upstream collector](https://github.com/caobo171/node-zklib/blob/bd9788bf05a6a10ae1b4f5cd33b8414cd6ec0aa8/zklibtcp.js#L267-L320). That algorithm could count a separate PREPARE payload or a prefix inside DATA. It cannot prove which packet boundaries a terminal uses.
+
+**Loopback observations.** The [optional runner](../scripts/test-simulator.mjs) used the unmodified [engine at 7d561ff](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L547-L571). The SDK rejected the nine-byte offer for both reads. The [fixed-size probes](SIMULATORS.md#why-the-discrepancies-matter) continued below the SDK's offer check. A 65,472-byte request produced a 65,480-byte payload and failed the packet limit. Reserving eight bytes for each prefix allowed reconstruction of two 65,524-byte datasets. All 910 users and 1,638 attendance rows matched, including rows split between packets. The peer acknowledged an early release but still served the tail, then rejected another range. Its [FREE_DATA handler](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L619-L621) resets write state. The final range clears read state. A release ACK alone cannot demonstrate cleanup on this peer.
+
+**Independent client.** One-off Python 3.10 run using installed pyzk 0.9 (E002 hash, `base.py` lines 1413–1428 and 1477–1539) against the same ephemeral loopback engine with ping disabled. Called `read_with_buffer(9, 5)` then `read_with_buffer(13, 0)` over TCP, followed by disconnect. These measurements cover the raw transfer before row decoding. Compare [upstream pyzk](https://github.com/fananimi/pyzk/blob/1af361a00a662fafa56700e6bc5806afe0199c3c/zk/base.py#L1484-L1528).
+
+| Peer response | Reported bytes, users / attendance | Returned bytes, users / attendance |
+| --- | --- | --- |
+| Direct, one row | 76 / 44 | 76 / 44 |
+| One prefixed range, one row | 76 / 44 | 84 / 52 |
+| Two prefixed ranges, 910 users / 1,638 records | 65,524 / 65,524 | 65,540 / 65,540 |
+
+The extra bytes matched one length and one zero word per range. With a synthetic command stub supplying unprefixed DATA, pyzk returned the exact 65,524 bytes with either offer length. Varying only the range prefix reproduced the 16-byte surplus.
+
+**Conclusion.** Keep [0012](decisions/0012-records-and-transfers.md) unchanged. Offer length alone cannot establish where range data begins. Retain the probes until independent evidence warrants a second format. Any implementation must validate the complete offer and every range, preserve limits and reject inconsistent sizes or failed release without exposing partial rows. No hardware evidence.
+
+**Checks.** All nine simulator cases and 19 dataset tests passed. `npm run verify` passed 143 library and 21 lab tests and the 48-file package check. `npm run stress:reads` exercised the existing format across 127 ranges, two releases, 100,000 attendance records and 58,254 users.
+
+## E022 | Live and stored attendance fields | 2026-12-23
+
+**Question.** Can a live `event32` payload recover the state stored in an `attendance40` record for the same scan?
+
+**Published descriptions.** The [2006 manual](https://www.scribd.com/document/54798939/Communication-Protocol-Manual-CMD), §4 p. 19, describes a two-byte user serial number followed by a matching method and a byte combining validity and attendance state. Applying that bit mask to a 32-byte payload has no support in this section. The F19 notes describe [separate history fields](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/sections/data-record.md#L69-L99) at offsets 26 and 31 and [one little-endian live verification field](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/sections/realtime.md#L85-L97) spanning offsets 24–25. The latter description leaves no separate state byte.
+
+**Implementation comparison.** Installed pyzk 0.9 (E002 hash, `base.py` lines 1298–1321 and 1597–1602) splits both formats into status and punch. [Upstream live decoding](https://github.com/fananimi/pyzk/blob/1af361a00a662fafa56700e6bc5806afe0199c3c/zk/base.py#L1286-L1307) also reads two single bytes. In the integrity-checked node-zklib [1.0.0](https://registry.npmjs.org/node-zklib/1.0.0) and [1.3.0](https://registry.npmjs.org/node-zklib/1.3.0) archives, `utils.js` lines 146–157 and 173–188 return identifiers and time for these history and live paths. Neither decoder exposes the two fields, so a successful read there cannot settle their meaning.
+
+**Experiment.** The [optional runner](../scripts/test-simulator.mjs) compares the [pinned encoders](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/protocol/records.ts#L87-L129) with both public SDK paths. The [four cases](SIMULATORS.md#comparing-history-and-live-fields) vary state, verification and the high verification byte independently. With ID, time and verification fixed, states 0 and 1 produced identical 32-byte payloads. A synthetic verification of 258 yielded live bytes `02 01` even though stored state was 5.
+
+**One-off cross-checks.** A Python 3.10 stub supplied the simulator's four encoded rows to pyzk's `get_attendance()` and one framed payload per fake socket receive to `live_capture()`. All eight decoded pairs matched the SDK. With verification fixed at 2, sweeping states 0–255 through the simulator produced 256 distinct stored rows and one distinct live payload. For each of the four SDK event layouts, all 65,536 possible byte pairs round-tripped through the decoder as two unsigned values. These are byte-level checks. They do not establish which codes a terminal emits.
+
+**Conclusion.** Preserve the [raw byte contract](API.md#listen-for-events). The bytes alone cannot distinguish a split pair from one 16-bit value. Automatically interpreting zero as check-in, masking bits or inferring state from a nearby timestamp could assign the wrong direction. The simulator omits state. F18 semantics remain unknown. Revisit after a designated device demonstrates controlled changes of state and verification separately in history and live events.
+
+**Checks.** `npm run verify` passed 144 library and 21 lab tests, 48 packed files, both TypeScript consumers and the demo. All ten independent simulator cases passed, including expected failures.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
@@ -213,7 +265,7 @@ The [first clock check](CLOCK-CHECK.md) remains pending explicit device and oper
 | --- | --- | --- | --- | --- | --- |
 | F18 | Unknown | Unverified | Read device time | Pending | E001–E011 are offline only |
 | F18 | Unknown | Unverified | Read users and attendance | Pending | E012 is synthetic only |
-| F18 | Unknown | Unverified | Live attendance | Pending | E013 is synthetic only |
+| F18 | Unknown | Unverified | Live attendance | Pending | E013, E020 and E022 are offline only |
 | F18 | Unknown | Unverified | Enrollment and voice | No hardware implementation | E014 models outcomes only |
 
 ## Adding evidence

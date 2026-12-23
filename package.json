@@ -1,6 +1,6 @@
 {
   "name": "zkteco-protocol-ts",
-  "version": "0.1.0-alpha.0",
+  "version": "0.1.0-alpha.1",
   "license": "MIT",
   "description": "Independent ZKTeco SDK for Node.js and TypeScript. Read attendance logs, live events, users and device time over TCP.",
   "keywords": [

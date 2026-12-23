@@ -22,7 +22,7 @@ export class EventReader {
   constructor(
     sessionId: number,
     private readonly deliver: (payload: Uint8Array) => void,
-    private readonly write: (ack: Uint8Array) => boolean,
+    private readonly write: ((ack: Uint8Array) => boolean) | undefined,
     private readonly control: (packet: Packet) => void,
   ) {
     this.ack = encodeTcpFrame(encodePacket({ code: ACK_OK, sessionId, replyId: 0, data: new Uint8Array() }));
@@ -42,7 +42,7 @@ export class EventReader {
       // The session word of a live packet holds the event type.
       if (sessionId !== ATTENDANCE || replyId !== 0) throw new SessionError('unexpected-event');
       this.deliver(data);
-      if (!this.write(this.ack)) throw new SessionError('backpressure');
+      if (this.write && !this.write(this.ack)) throw new SessionError('backpressure');
       return true;
     });
     if (error) throw new SessionError(error);

@@ -22,20 +22,51 @@ The runner compiles the peer's protocol engine in a temporary directory with thi
 
 ## Interpret the results
 
-The five cases include two expected incompatibilities. A green run means the observed behavior matches the table.
+The ten cases include expected failures. A green run means the observed behavior matches the table. The three transfer probes use the session layer directly on the loopback simulator. They do not add a public SDK mode.
 
 | Case | Expected observation |
 | --- | --- |
 | Direct clock, users and history | One session reads February 29, 2024 at 10:20:30, UID 42 and user ID `000007` with `user72` and `attendance40` |
 | Authentication challenge | `auth-required` ends setup |
 | Injected clock refusal | `device-rejected` followed by a successful read on a new session after removing the fault |
-| Chunked user read | `bad-transfer` on the simulator's nine-byte offer |
-| Live attendance | One `event32` reaches the consumer. The simulator treats command 2000 as unhandled. The next iterator call rejects with `unexpected-event` |
+| Chunked user and attendance reads through the SDK | Both reject the simulator's nine-byte offer with `bad-transfer` |
+| Probe with the usual 65,472-byte request | The eight extra payload bytes exceed the bulk packet limit. The channel closes with `bad-length` |
+| Probe with early FREE_DATA | The peer acknowledges release and still returns the tail. Another range after the tail is rejected |
+| Probe with smaller requests | 910 users and 1,638 history rows decode in order on one connection. Both releases and EXIT succeed |
+| History and live fields | Switching stored state from 0 to 1 leaves the entire 32-byte live payload identical |
+| Live attendance, default | One `event32` reaches the consumer. The simulator treats command 2000 as unhandled. The next iterator call rejects with `unexpected-event` |
+| Live attendance, `eventAck: 'omit'` | 100 distinct sequential events arrive in order, followed by successful unregistration and EXIT. No unhandled commands |
+
+The field comparison and 100-event cases require `0.1.0-alpha.1` or later. Version `0.1.0-alpha.0` always sends ACKs. For this simulator only, the runner opens the stream with `AttendanceStream.open({ ...endpoint, layout: 'event32', eventAck: 'omit', signal: t.signal })`. Keep the default for unknown peers. See [decision 0017](decisions/0017-event-ack.md).
 
 ### Why the discrepancies matter
 
-The [simulator transfer handler](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L518-L573) emits direct DATA or a nine-byte offer followed by chunks with an eight-byte prefix. The SDK's buffered path expects a 13-byte offer with two matching sizes. Accepting the shorter offer alone would still leave incompatible range payloads. We keep the [existing transfer policy](decisions/0012-records-and-transfers.md).
+The [simulator transfer handler](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L518-L573) emits direct DATA or a nine-byte offer followed by chunks with an eight-byte prefix. The SDK's buffered path expects a 13-byte offer with two matching sizes. Accepting the shorter offer alone would still leave incompatible range payloads. See [E021](EVIDENCE.md#e021--buffered-downloads--2026-12-23) for the pyzk comparison and [existing transfer policy](decisions/0012-records-and-transfers.md).
 
-The [event encoder](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/protocol/records.ts#L116-L129) writes a two-byte verification field. With verification 2 and state 1, our decoder reports verification 2 and punch 0 for the live event. The separate history row reports punch 1. The [command dispatcher](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L276-L308) replies to the client's event ACK with an unknown-command reply. The test confirms the unhandled command number and subsequent interruption. The SDK cannot assume an unsolicited control reply is safe to discard.
+Each probe dataset contains 65,520 bytes of records plus a four-byte count. For both layouts, a range boundary splits a row. The following values exclude the TCP and command headers. Integers occupy four bytes in little-endian order unless specified.
+
+| Step | Simulator observation |
+| --- | --- |
+| REQUEST 1503 → ACK 2000 | `00 f4 ff 00 00 00 00 00 00` holds a one-byte zero, size 65,524 and four zero bytes |
+| READ 1504 at offset 0 for 65,464 | One DATA 1501 payload holds the length 65,464, a zero word and 65,464 bytes of the dataset |
+| READ 1504 at offset 65,464 for 60 | One DATA payload holds the length 60, a zero word and 60 remaining bytes |
+| FREE_DATA 1502 → ACK 2000 | Empty reply. The peer already cleared the pending read on the last range |
+
+The second word of each prefix is zero even for the second request. It cannot confirm the returned offset. The probes check the complete sequence of synthetic IDs after reassembly. Only the eight bytes at the start of **each range** are removed. The four-byte count at the start of the **dataset** is retained for validation by the record decoder.
+
+### Comparing history and live fields
+
+The [simulator encoders](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/protocol/records.ts#L87-L129) store the state at offset 31 in history. Live events use bytes 24 and 25 for a single verification value. The comparison holds the user ID and clock fixed. Output pairs below are the SDK's raw `verification` and `punch` values.
+
+| Input verification | Input state | History pair | Live bytes in hex | Live pair |
+| ---: | ---: | --- | --- | --- |
+| 2 | 0 | 2, 0 | `02 00` | 2, 0 |
+| 2 | 1 | 2, 1 | `02 00` | 2, 0 |
+| 1 | 1 | 1, 1 | `01 00` | 1, 0 |
+| 258 | 5 | 2, 5 | `02 01` | 2, 1 |
+
+The last row uses the synthetic pattern `0x0102` to isolate the high byte. It makes no claim that verification method 258 exists. Both zero and nonzero live punch values can mislead on this peer. See [E022](EVIDENCE.md#e022--live-and-stored-attendance-fields--2026-12-23).
+
+The [command dispatcher](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L276-L308) replies to the client's event ACK with an unknown-command reply. This separate issue affects continued delivery. The SDK cannot assume an unsolicited control reply is safe to discard.
 
 Preserve these cases when adding variants. Record the tested revision, packet structure, cleanup and uncertainty in the [evidence log](EVIDENCE.md).
