@@ -20,6 +20,10 @@ npm run test:simulator -- ../zk-test-peer
 
 The runner compiles the peer's protocol engine in a temporary directory with this project's TypeScript compiler. It starts the engine on an ephemeral port at 127.0.0.1 with strict inbound checks, classic outgoing checksums, a fixed UTC clock, synthetic rows, an in-memory event bus and a minimal test store. It does not install the simulator's dependencies, start its UI or use persistent records. The test only runs when called explicitly. Third-party source is excluded from the SDK and its npm artifact.
 
+## Separate enrollment experiments
+
+Only after reviewing the pinned checkout, run `npm run test:simulator:enrollment -- ../zk-test-peer` for the [seven isolated experiments](../scripts/test-simulator-enrollment.mjs). Unlike the regular comparison, these intentionally change synthetic in-memory state. They accept a checkout path only and connect exclusively to the engine they start on loopback. The mock discards generated template contents. No device address or credentials are needed. See [E028](EVIDENCE.md#e028--identity-and-capture-comparisons--2026-12-24) for the risks of numeric ID fallback and overwrite flags.
+
 ## Interpret the results
 
 The fourteen cases include expected failures. A green run means the observed behavior matches the table. The three transfer probes use the session layer directly on the loopback simulator. They do not add a public SDK mode.

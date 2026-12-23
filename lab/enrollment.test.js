@@ -6,7 +6,8 @@ const target = { uid: 42, userId: '000007', slot: 2 };
 
 function simulation({ initial, fail = [], completion, reject = false } = {}) {
   const state = {
-    uid: 42, userId: '000007', occupied: false, mode: 'verifying', eventMask: 17,
+    ...target, directory: { complete: true, users: [target] },
+    occupied: false, mode: 'verifying', eventMask: 17,
     ...initial,
   };
   const calls = [];
@@ -33,14 +34,37 @@ function simulation({ initial, fail = [], completion, reject = false } = {}) {
     async resumeVerification() { record('resume'); state.mode = 'verifying'; },
     async restoreMask(mask) { record('mask'); state.eventMask = mask; },
   };
-  return { lab: new EnrollmentLab(peer), state, calls };
+  return { lab: new EnrollmentLab(peer), peer, state, calls };
 }
+
+test('ambiguous start and unexpected completion cannot be interpreted as success', async () => {
+  for (const stage of ['begin', 'completion']) {
+    const { lab, peer, calls } = simulation();
+    peer[stage] = async () => ({ kind: 'progress', target });
+    const result = await lab.enroll(target);
+    assert.equal(result.outcome.status, 'unknown');
+    assert.equal(result.requiresReview, true);
+    assert.deepEqual(calls.slice(-3), ['cancel', 'resume', 'mask']);
+    if (stage === 'begin') assert.ok(!calls.includes('completion'));
+  }
+});
+
+test('cancellation while waiting for completion cannot erase a possible slot change', async () => {
+  const { lab, state } = simulation();
+  const result = await lab.enroll(target, () => state.occupied);
+  assert.equal(result.outcome.reason, 'cancelled-after-dispatch');
+  assert.equal(result.requiresReview, true);
+  assert.equal(state.occupied, true);
+  assert.equal((await lab.enroll(target)).outcome.reason, 'review-required');
+});
 
 test('a matching completion is required and previous settings are restored in reverse order', async () => {
   const { lab, calls, state } = simulation();
   const result = await lab.enroll(target);
   assert.deepEqual(result, { outcome: { status: 'confirmed' }, cleanupFailures: [], requiresReview: false });
-  assert.deepEqual(calls, ['inspect', 'observe', 'pause', 'begin', 'completion', 'cancel', 'resume', 'mask']);
+  assert.deepEqual(calls, [
+    'inspect', 'observe', 'pause', 'inspect', 'begin', 'completion', 'inspect', 'cancel', 'resume', 'mask',
+  ]);
   assert.equal(state.occupied, true);
   assert.equal(state.mode, 'verifying');
   assert.equal(state.eventMask, 17);
@@ -56,7 +80,8 @@ test('an initially idle terminal remains idle and its subscription mask survives
 
 for (const initial of [
   { occupied: true }, { occupied: 'unknown' }, { userId: '7' }, { uid: 7 }, { mode: 'busy' }, { mode: 'unknown' },
-  { eventMask: -1 },
+  { eventMask: -1 }, { slot: 1 }, { directory: { complete: false, users: [target] } },
+  { directory: { complete: true, users: [target, { uid: 7, userId: target.userId }] } },
 ]) {
   test(`refuses an unsafe preflight ${JSON.stringify(initial)}`, async () => {
     const { lab, calls, state } = simulation({ initial });
@@ -72,6 +97,30 @@ test('the simulated terminal cannot run overlapping captures', async () => {
   const first = lab.enroll(target);
   assert.equal((await lab.enroll(target)).outcome.reason, 'busy');
   await first;
+  assert.equal(calls.filter(item => item === 'begin').length, 1);
+});
+
+test('a concurrent slot change during setup prevents dispatch and restores settings', async () => {
+  const { lab, peer, state, calls } = simulation();
+  const pause = peer.pauseVerification;
+  peer.pauseVerification = async () => { await pause(); state.occupied = true; };
+  const report = await lab.enroll(target);
+  assert.equal(report.outcome.reason, 'preflight-changed');
+  assert.equal(state.occupied, true);
+  assert.equal(state.mode, 'verifying');
+  assert.equal(state.eventMask, 17);
+  assert.ok(!calls.includes('begin'));
+});
+
+test('a matching success report with no slot change requires review even on later calls', async () => {
+  const { lab, peer, calls } = simulation();
+  peer.completion = async () => ({ kind: 'success', target });
+  const report = await lab.enroll(target);
+  assert.equal(report.outcome.reason, 'unverified-slot');
+  assert.equal(report.requiresReview, true);
+  const again = await lab.enroll(target);
+  assert.equal(again.outcome.reason, 'review-required');
+  assert.equal(again.requiresReview, true);
   assert.equal(calls.filter(item => item === 'begin').length, 1);
 });
 

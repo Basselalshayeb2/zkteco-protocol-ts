@@ -45,6 +45,7 @@
     "demo:attendance": "npm run build && node examples/attendance.mjs",
     "demo:recovery": "npm run build && node examples/recovery.mjs",
     "demo:info": "npm run build && node examples/device-info.mjs",
+    "test:simulator:enrollment": "npm run build && tsc -p tsconfig.lab.json && node scripts/test-simulator-enrollment.mjs",
     "test:simulator": "npm run build && node scripts/test-simulator.mjs",
     "check:package": "npm run build && node scripts/check-package.mjs",
     "verify": "npm run check && node scripts/check-package.mjs",

@@ -9,7 +9,7 @@ Keep the [lab](../../lab/enrollment.ts) outside the SDK, package and transport. 
 | not-started | The capture command was never dispatched | Check the precondition and any setup cleanup failures |
 | rejected | Explicit refusal to start | Restore changed settings without cancelling an unrelated capture |
 | failed | A failure completion was received during exclusive capture | Preserve the failure alongside cleanup errors |
-| confirmed | A matching completion reported success | Inspect cleanup separately |
+| confirmed | A matching completion reported success and [0021](0021-enrollment-evidence.md) requires slot readback | Inspect cleanup separately |
 | unknown | Contact lost after dispatch, cancellation after dispatch, or unmatched result | Require external reconciliation before any further attempt |
 
 Reject existing and unknown slot occupancy. Check both identifiers exactly. The simulator requires an explicit slot in 0–9, known capture mode and known event mask. Restore changed state in reverse order. Schedule compensation before each attempted transition since a lost reply can hide a state change. A failed cleanup step cannot suppress later steps or overwrite the primary result.

@@ -84,7 +84,7 @@ Add read-only user and attendance retrieval incrementally. Test multiple record 
 
 ## 5. Controlled writes and enrollment | simulator complete, hardware pending
 
-[Decision 0014](decisions/0014-enrollment-lab.md) records the simulator's outcome and recovery contract. The SDK has no enrollment or voice operation.
+[Decision 0014](decisions/0014-enrollment-lab.md) records the simulator's outcome and recovery contract. [Decision 0021](decisions/0021-enrollment-evidence.md) adds exact identity checks and independent slot readback. The [peer comparison](SIMULATORS.md#separate-enrollment-experiments) includes user creation in memory. The SDK has no enrollment or voice operation.
 
 Design write outcome and cleanup contracts first. Test ambiguous success, failed enrollment, existing template preservation, cancellation and restoration failures with the simulator. Use disposable test identities on designated hardware for approved writes. Evaluate voice playback independently. Keep biometric template export out of the initial scope.
 

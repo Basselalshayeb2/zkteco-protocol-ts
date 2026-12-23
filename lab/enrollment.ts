@@ -1,4 +1,6 @@
 // Offline design exercise. The lab has no socket, SDK import or template bytes.
+import { planUser, validIdentity, type Directory } from './identity.js';
+
 export interface Target {
   uid: number;
   userId: string;
@@ -6,8 +8,10 @@ export interface Target {
 }
 
 export interface Snapshot {
+  directory: Directory;
   uid: number;
   userId: string;
+  slot: number;
   occupied: boolean | 'unknown';
   mode: 'verifying' | 'idle' | 'busy' | 'unknown';
   eventMask: number;
@@ -44,7 +48,12 @@ export interface EnrollmentReport {
 }
 
 function blocked(reason: string): EnrollmentReport {
-  return { outcome: { status: 'not-started', reason }, cleanupFailures: [], requiresReview: false };
+  return { outcome: { status: 'not-started', reason }, cleanupFailures: [], requiresReview: reason === 'review-required' };
+}
+
+function matches(state: Snapshot, target: Target): boolean {
+  return state.uid === target.uid && state.userId === target.userId && state.slot === target.slot &&
+    planUser(state.directory, target) === 'existing';
 }
 
 /** One instance models one terminal. Ambiguous writes quarantine it until external review. */
@@ -57,9 +66,8 @@ export class EnrollmentLab {
   async enroll(input: Target, cancelled: () => boolean = () => false): Promise<EnrollmentReport> {
     if (this.active) return blocked('busy');
     if (this.review) return blocked('review-required');
-    const target = Object.freeze({ ...input });
-    if (!Number.isInteger(target.uid) || target.uid < 1 || target.uid > 65535 ||
-      !target.userId?.trim() || !Number.isInteger(target.slot) || target.slot < 0 || target.slot > 9) {
+    const target = Object.freeze({ uid: input?.uid, userId: input?.userId, slot: input?.slot });
+    if (!validIdentity(target) || !Number.isInteger(target.slot) || target.slot < 0 || target.slot > 9) {
       return blocked('invalid-target');
     }
 
@@ -71,7 +79,7 @@ export class EnrollmentLab {
     const run = async (): Promise<Outcome> => {
       if (cancelled()) return { status: 'not-started', reason: 'cancelled' };
       const state = await this.peer.inspect(target);
-      if (state.uid !== target.uid || state.userId !== target.userId) {
+      if (!matches(state, target)) {
         return { status: 'not-started', reason: 'identity-mismatch' };
       }
       if (state.occupied !== false) return { status: 'not-started', reason: 'slot-unavailable' };
@@ -93,18 +101,32 @@ export class EnrollmentLab {
         await this.peer.pauseVerification();
       }
       if (cancelled()) return { status: 'not-started', reason: 'cancelled' };
+      // The directory or slot might have changed while pausing verification.
+      const current = await this.peer.inspect(target);
+      if (!matches(current, target) || current.occupied !== false || current.mode !== 'idle') {
+        return { status: 'not-started', reason: 'preflight-changed' };
+      }
+      if (cancelled()) return { status: 'not-started', reason: 'cancelled' };
       cleanup.push(['cancel-capture', () => this.peer.cancelCapture()]);
       dispatched = true;
-      if (await this.peer.begin(target) === 'rejected') {
+      const start = await this.peer.begin(target);
+      if (start === 'rejected') {
         // The peer explicitly refused this capture. There is nothing of ours to cancel.
         cleanup.pop();
         return { status: 'rejected' };
       }
+      if (start !== 'accepted') return { status: 'unknown', reason: 'ambiguous-start' };
       if (cancelled()) return { status: 'unknown', reason: 'cancelled-after-dispatch' };
       const event = await this.peer.completion();
+      if (cancelled()) return { status: 'unknown', reason: 'cancelled-after-dispatch' };
       if (event.kind === 'failed') return { status: 'failed', reason: event.reason };
-      if (event.target.uid !== target.uid || event.target.userId !== target.userId ||
+      if (event.kind !== 'success' || event.target.uid !== target.uid || event.target.userId !== target.userId ||
         event.target.slot !== target.slot) return { status: 'unknown', reason: 'unmatched-completion' };
+      const after = await this.peer.inspect(target);
+      if (!matches(after, target) || after.occupied !== true) {
+        return { status: 'unknown', reason: 'unverified-slot' };
+      }
+      if (cancelled()) return { status: 'unknown', reason: 'cancelled-after-dispatch' };
       return { status: 'confirmed' };
     };
 

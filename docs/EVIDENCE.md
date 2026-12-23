@@ -297,6 +297,14 @@ With the [pinned engine](SIMULATORS.md), the [restart test](../scripts/test-simu
 
 On Windows and Node 22.23.4, `npm run stress:recovery` passed 100 interruptions within one watch, 101 deliveries and ACKs, and the original 600 manual recoveries. Both left zero open peer sockets. `npm run stress:reads` returned 100,000 attendance records and 58,254 users across 127 ranges. A four-second event smoke run delivered and acknowledged 2,040 events. No hardware evidence or guarantee of continuous delivery follows from these checks.
 
+## E028 | Identity and capture comparisons | 2026-12-24
+
+The installed pyzk 0.9 `base.py` hash was rechecked against E002. Lines 1181?1193 resolve an external ID and send a fixed-width TCP ID, finger index and a final 1. Lines 1194?1263 distinguish multiple event reads, a final result and cleanup. The [F19 notes](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/sections/realtime.md#L119-L150) describe a two-byte error or a 14-byte success, a separate touch and a separate score. The [parser tests](../lab/enrollment-result.test.js) apply only to that result layout. A score of 100 cannot confirm persistence.
+
+Seven [opt-in comparisons](../scripts/test-simulator-enrollment.mjs) ran against the [pinned simulator](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L637-L784). A new synthetic user round-tripped through the SDK reader. A full directory refused creation. External ID `000007` resolved to UID 42 when present. Removing that record made the same request select UID 7, whose external ID was `7`. The zero flag prevented an occupied-slot write. The value 1 permitted scheduling, which the probe cancelled. An uncancelled request with a 200 ms delay reached the mock store after disconnect. Cancellation before a scheduled 300 ms save left no change over 600 ms. The mock records only slot metadata. The [disconnect handler](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L232-L238) keeps pending work alive.
+
+[Decision 0021](decisions/0021-enrollment-evidence.md) tightens the lab contract. The simulator schedules synthetic state changes and supplies no physical capture evidence. The comparison cannot identify why an earlier client failed, establish F18 flag semantics or justify a device write.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
@@ -308,7 +316,7 @@ The [first clock check](CLOCK-CHECK.md) remains pending explicit device and oper
 | F18 | Unknown | Unverified | Connection authentication | Pending | E025 is offline only |
 | F18 | Unknown | Unverified | Read users and attendance | Pending | E012 is synthetic only |
 | F18 | Unknown | Unverified | Live attendance | Pending | E013, E020, E022 and E027 are offline only |
-| F18 | Unknown | Unverified | Enrollment and voice | No hardware implementation | E014 models outcomes only |
+| F18 | Unknown | Unverified | Enrollment and voice | No hardware implementation | E014 and E028 are offline only |
 
 ## Adding evidence
 

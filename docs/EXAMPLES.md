@@ -112,4 +112,4 @@ Run `npm run demo:recovery` in the candidate checkout. The [example](../examples
 
 ## Offline enrollment lab
 
-`npm run test:lab` exercises the [enrollment and voice model](decisions/0014-enrollment-lab.md) using only simulated state. It has no hardware adapter. Its output stays outside the SDK distribution.
+`npm run test:lab` exercises the [enrollment and voice model](decisions/0014-enrollment-lab.md) using only simulated state. It has no hardware adapter. Its output stays outside the SDK distribution. The [separate peer comparison](SIMULATORS.md#separate-enrollment-experiments) tests identity selection, cancellation and synthetic slot changes.
