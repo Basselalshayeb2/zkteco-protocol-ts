@@ -1,6 +1,10 @@
 # Release status and verification
 
-Version `0.1.0-alpha.1` adds a per-stream acknowledgement option. See the [changelog](../CHANGELOG.md), [API reference](API.md#listen-for-events) and [independent simulator results](SIMULATORS.md). Use `npm install zkteco-protocol-ts@alpha` for the alpha channel. Physical terminal compatibility remains unverified.
+The [0.1.0-alpha.1 GitHub prerelease](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.1.0-alpha.1) adds a per-stream acknowledgement option. See the [changelog](../CHANGELOG.md), [API reference](API.md#listen-for-events) and [independent simulator results](SIMULATORS.md). Physical terminal compatibility remains unverified.
+
+The [installation example](../README.md#install-the-alpha) pins the GitHub asset so it works independently of the npm tags. The archive was verified in a clean project by installing directly from its public URL, comparing all 48 files, importing both entry points, rejecting an invalid acknowledgement mode and running the clock demo.
+
+SHA-256 for `zkteco-protocol-ts-0.1.0-alpha.1.tgz` is `86a9e491ad5e309968342d2e71164ddf7523df6d007b2d5eb4ab8f53998da6cb`. See the [main](https://github.com/Basselalshayeb2/zkteco-protocol-ts/actions/runs/51306230518) and [tag](https://github.com/Basselalshayeb2/zkteco-protocol-ts/actions/runs/51306552384) verification runs.
 
 ## Project identity
 

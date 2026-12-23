@@ -12,14 +12,14 @@ Tested with local peers and an independent simulator. Physical terminal compatib
 
 ## Install the alpha
 
-Install the preview in a Node.js project and run the bundled example without hardware.
+Install the [0.1.0-alpha.1 GitHub prerelease](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.1.0-alpha.1) in a Node.js project and run its bundled example without hardware.
 
 ```sh
-npm install zkteco-protocol-ts@alpha
+npm install https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/download/v0.1.0-alpha.1/zkteco-protocol-ts-0.1.0-alpha.1.tgz
 node node_modules/zkteco-protocol-ts/examples/loopback.mjs
 ```
 
-To pin the live acknowledgement preview, use `npm install zkteco-protocol-ts@0.1.0-alpha.1`. The example starts a temporary local peer and reads March 1, 2000 at 01:02:03.
+The example starts a temporary local peer and reads March 1, 2000 at 01:02:03. For the npm alpha channel, use `npm install zkteco-protocol-ts@alpha`. Check the npm badge above for the channel version. The `eventAck` option requires `0.1.0-alpha.1` or later.
 
 ## Run from source
 
