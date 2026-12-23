@@ -23,6 +23,9 @@ export class TcpChannel {
   private interrupted: ((error: Error) => void) | undefined;
 
   constructor(private readonly host: string, private readonly port: number) {
+    // A small live ACK can be followed immediately by unregistration or EXIT.
+    // Let each leave without waiting for TCP to acknowledge the previous write.
+    this.socket.setNoDelay(true);
     const end = () => {
       if (this.events?.partial) this.pending?.fail(new SessionError('truncated'));
       else this.pending?.end();

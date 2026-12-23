@@ -4,7 +4,7 @@ Work in small increments. End each milestone with a reproducible result and a sh
 
 ## Public SDK roadmap
 
-**[0.1.0-alpha.1](RELEASE.md) — protocol compatibility, offline checks complete.** The versions below are planning targets. Each release needs a separate review and publication decision.
+**[0.1.0-alpha.1](RELEASE.md) — protocol compatibility, offline checks complete.** [Alpha.2 is public](RELEASE.md) and [alpha.3 is a tested candidate](EVIDENCE.md#e031--short-tcp-writes--2026-12-24). Later versions are planning targets. Each release needs a separate review and publication decision.
 
 1. **Live attendance acknowledgements — implemented offline.** Keep the documented success reply by default. Allow an explicit opt-out for the [pinned simulator](SIMULATORS.md). Verify continued delivery, rejection of stray replies and clean shutdown in both modes. See [decision 0017](decisions/0017-event-ack.md).
 2. **Buffered downloads — investigated offline.** The [session probes](SIMULATORS.md) reproduced the simulator's nine-byte offer and prefixed ranges for both datasets. The public SDK still rejects that variant. [E021](EVIDENCE.md#e021--buffered-downloads--2026-12-23) records the limits of the evidence. Revisit support with an independent implementation or a designated device showing the same packet boundaries.

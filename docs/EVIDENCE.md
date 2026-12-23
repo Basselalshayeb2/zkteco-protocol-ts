@@ -317,6 +317,16 @@ The [CLI tests](../test/clock-check.test.js) launched the [clock helper](../scri
 
 The [device procedure](CLOCK-CHECK.md) remains pending. Operator timing, clock behavior, firmware and cleanup on real hardware are unverified.
 
+## E031 | Short TCP writes | 2026-12-24
+
+The original 600-interruption [recovery stress test](../scripts/stress-recovery.mjs) exceeded its 60 s budget twice under Ubuntu on WSL with Node 22.23.4. The second run recorded a test timeout after 60,002 ms. It completed on Windows. The 100 automatic reconnects passed in both environments.
+
+For a diagnostic run, reduce the manual test's round count from 100 to 5 in a disposable copy. Run the six faults per round and vary [TCP_NODELAY](https://github.com/nodejs/node/blob/v22.23.4/doc/api/net.md#socketsetnodelaynodelay) before connecting the client and on connection acceptance by the test peer. Durations for the resulting 30 interruptions were 3.78 s with both sockets unchanged, 1.60 s with only the peer changed, 2.40 s with only the client changed and 0.27 s with both changed. Each is a single local observation. The timing differences support a contribution from small-write buffering. They do not measure terminal latency or isolate every factor.
+
+[Decision 0023](decisions/0023-tcp-write-latency.md) changes the SDK client only. With the original peer, count and timeout, the manual test passed in 45.95 s on Node 22.23.4 and 46.08 s on 24.11.1 under WSL. It took 1.75 s on Windows with Node 22.23.4. The Windows read stress test returned 100,000 attendance rows and 58,254 users. A four-second event run delivered and acknowledged 2,024 events, ending with no open sockets or abort listeners.
+
+Clean source checks on both systems with both Node versions passed 188 library tests, 33 lab tests, 14 simulator comparisons, seven isolated enrollment comparisons and ten UDP experiments. The 58-file private candidate passed installed-package checks on Windows and Ubuntu. On Ubuntu, both Node versions also passed 37 tests of the installed recovery, information and challenge APIs. No hardware was contacted.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.

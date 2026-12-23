@@ -2,7 +2,7 @@
 
 ## 0.1.0-alpha.3 candidate
 
-The source adds [opt-in attendance recovery](API.md#recover-live-attendance). The [enrollment experiments](SIMULATORS.md#separate-enrollment-experiments), [UDP checks](decisions/0022-udp-experiment.md) and [one-read helper](CLOCK-CHECK.md) are source-only tools. None is distributed through the SDK. No model or firmware is hardware-verified.
+The source adds [opt-in attendance recovery](API.md#recover-live-attendance). The [enrollment experiments](SIMULATORS.md#separate-enrollment-experiments), [UDP checks](decisions/0022-udp-experiment.md) and [one-read helper](CLOCK-CHECK.md) are source-only tools. None is distributed through the SDK. No model or firmware is hardware-verified. [E031](EVIDENCE.md#e031--short-tcp-writes--2026-12-24) records cross-platform checks and the TCP latency fix.
 
 ## 0.1.0-alpha.2
 
