@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added [AttendanceWatch](docs/API.md#recover-live-attendance) with opt-in live reconnect, bounded delays, gap notices and abortable setup. Existing subscriptions still use one connection. No automatic history replay or deduplication.
+
 ## [0.1.0-alpha.2](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.1.0-alpha.2) - 2026-12-24
 
 - Added read-only TCP methods for firmware, device name, platform, serial number and capacity. Each request is explicit. No operation disables the terminal.

@@ -30,9 +30,10 @@ npm ci
 npm run demo
 npm run demo:attendance
 npm run demo:info
+npm run demo:recovery
 ```
 
-The second example matches an attendance record to a user while preserving both the internal UID `4660` and the external ID `"000007"`. The third demonstrates the `0.1.0-alpha.2` device information reads and keeps the serial number out of the output. Each example starts and closes its own loopback peer. To create a local tarball, run `npm run verify` followed by `npm pack --ignore-scripts`.
+The second example matches an attendance record to a user while preserving both the internal UID `4660` and the external ID `"000007"`. The third demonstrates the `0.1.0-alpha.2` device information reads and keeps the serial number out of the output. The fourth demonstrates [opt-in recovery](docs/API.md#recover-live-attendance) in the `alpha.3` candidate. Each example starts and closes its own loopback peer. To create a local tarball, run `npm run verify` followed by `npm pack --ignore-scripts`.
 
 ## Read from a local test peer
 
@@ -73,7 +74,7 @@ The protocol reserves 31 slots for every month. The core preserves even February
 | Buffered transfers | Passed for the supported format | Different chunk format rejected |
 | Live attendance | Passed including interruption and recovery | Default ACK interrupts the stream after one event. With `eventAck: 'omit'`, the stream delivered 100 events. Live packets omit punch state |
 
-Do not treat transport acknowledgements as proof of durable event storage. A disconnected listener can miss events. A fresh subscription may receive duplicates. The SDK leaves recovery and reconciliation to the caller. Read [security guidance](SECURITY.md) before considering device access.
+Do not treat transport acknowledgements as proof of durable event storage. A disconnected listener can miss events. A fresh subscription may receive duplicates. The `alpha.3` candidate can reconnect and report gaps. Reconciliation remains the caller?s responsibility. Read [security guidance](SECURITY.md) before considering device access.
 
 ## Help test the preview
 

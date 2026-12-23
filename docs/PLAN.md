@@ -12,9 +12,13 @@ Work in small increments. End each milestone with a reproducible result and a sh
 
 **Exit** — Each disagreement has a reproducible test and a documented support boundary. Recheck the original formats, run the independent peer comparison and verify the packed SDK. An unsupported variant may remain a documented rejection.
 
-### 0.1.0-alpha.2 offline checks complete
+### [0.1.0-alpha.2 published](RELEASE.md)
 
-Five [device information reads](API.md#device-information) passed offline checks. See [0018](decisions/0018-device-info.md) for the read-only policy and [E024](EVIDENCE.md#e024--device-information--2026-12-23) for evidence. The [opt-in handshake](decisions/0019-session-auth.md) matched the pyzk exchange on a scripted peer. [E025](EVIDENCE.md#e025--challenge-handling--2026-12-23) records the independent simulator's refusal. The next step is bounded recovery for interrupted live subscriptions.
+Five [device information reads](API.md#device-information) passed offline checks. See [0018](decisions/0018-device-info.md) for the read-only policy and [E024](EVIDENCE.md#e024--device-information--2026-12-23) for evidence. The [opt-in handshake](decisions/0019-session-auth.md) matched the pyzk exchange on a scripted peer. [E025](EVIDENCE.md#e025--challenge-handling--2026-12-23) records the independent simulator's refusal.
+
+### 0.1.0-alpha.3 candidate
+
+The [recovery iterator](decisions/0020-attendance-recovery.md) exposes gaps, bounds retries across registrations and supports cancellation. Check the [simulator restart](SIMULATORS.md) and review the package before publication.
 
 | Target | Scope | Evidence needed |
 | --- | --- | --- |

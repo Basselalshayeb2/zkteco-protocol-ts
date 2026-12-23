@@ -28,3 +28,4 @@ jobs:
       - run: npm run verify
       - run: npm run demo:attendance
       - run: npm run demo:info
+      - run: npm run demo:recovery

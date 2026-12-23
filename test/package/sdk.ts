@@ -1,9 +1,24 @@
 import {
-  AttendanceStream, TcpDevice, InvalidDeviceTimeError, SessionError,
+  AttendanceStream, AttendanceWatch, TcpDevice, InvalidDeviceTimeError, SessionError,
+  type AttendanceUpdate, type WatchAttendanceOptions,
   type AttendanceEvent, type DeviceTime, type DeviceUser, type AttendanceRecord, type DeviceCapacity,
 } from 'zkteco-protocol-ts';
 
 // Compile only. Exercise the consumer-facing types independently of internal imports.
+async function watch(options: WatchAttendanceOptions) {
+  const updates = new AttendanceWatch({ ...options, maxRetries: 2 });
+  try {
+    for await (const item of updates) {
+      const update: AttendanceUpdate = item;
+      if (update.type === 'attendance') return update.event.userId;
+      if (update.type === 'gap') return update.retryInMs;
+      return update.attempt;
+    }
+  } finally {
+    await updates.close();
+  }
+}
+
 async function consume(port: number, signal: AbortSignal, commKey: number) {
   const host = '127.0.0.1';
   const client = new TcpDevice({ host, port, commKey });

@@ -106,6 +106,10 @@ After building, `npm run stress:events -- 10 25` runs a local ten-second listene
 
 `npm run stress:recovery` interrupts 600 subscriptions and explicitly reopens each one. The test checks the first event after each interruption, acknowledgements and cleanup. All three stress scripts use the last build.
 
+## Recovery on loopback
+
+Run `npm run demo:recovery` in the candidate checkout. The [example](../examples/recovery.mjs) deliberately ends the first connection after one event. The [watch](API.md#recover-live-attendance) reports a gap, opens a second subscription and preserves a duplicate. Only the delivery count and connection notices are printed.
+
 ## Offline enrollment lab
 
 `npm run test:lab` exercises the [enrollment and voice model](decisions/0014-enrollment-lab.md) using only simulated state. It has no hardware adapter. Its output stays outside the SDK distribution.

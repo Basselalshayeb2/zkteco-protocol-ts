@@ -123,6 +123,36 @@ Capacity defaults to 64 and accepts 1 through 4096 queued events. An interruptio
 
 **Live acknowledgements.** Since `0.1.0-alpha.1`, `eventAck` defaults to `'send'`, preserving the behavior of `0.1.0-alpha.0`. Set `eventAck: 'omit'` only for a peer known to reject live event ACKs. A peer requiring them may stop sending or repeat events. Other values reject with `TypeError` before connecting. The option affects only this subscription's per-event writes. Registration, shutdown and unexpected control reply checks remain active. There is no automatic mode switch.
 
+## Recover live attendance
+
+The `0.1.0-alpha.3` candidate adds `AttendanceWatch`. Construction validates a snapshot of the options synchronously. The first `next()` opens a subscription. Keep the existing `AttendanceStream` for one connection.
+
+```js
+import { AttendanceWatch } from 'zkteco-protocol-ts';
+
+async function listen(endpoint, signal, store, recordGap) {
+  const watch = new AttendanceWatch({ ...endpoint, layout: 'event32', signal, maxRetries: 3 });
+  try {
+    for await (const update of watch) {
+      if (update.type === 'gap') await recordGap(update);
+      if (update.type === 'attendance') await store(update.event);
+    }
+  } finally {
+    await watch.close();
+  }
+}
+```
+
+| Update | Meaning |
+| --- | --- |
+| `connected` | One-based `attempt` completed registration on a fresh socket |
+| `attendance` | `event` has the same sensitive fields as a single subscription. Duplicates are preserved |
+| `gap` | Delivery may be incomplete. Includes `attempt`, `code` and `retryInMs`. Initial connection failures also count |
+
+All stream options apply. `maxRetries` defaults to 3 and accepts integers from 0 to 100 for the lifetime of the iterator. After a gap, the next pull waits `initialDelayMs` (default 250), doubling on successive retries up to `maxDelayMs` (default 5000). Both are whole milliseconds from 1 to 60000 and the initial value cannot exceed the maximum. No retry happens until the consumer pulls again. Only `network`, `timeout`, `disconnected` and `truncated` schedule a retry. A final gap has `retryInMs: null`. The following pull rejects with its session code. Other failures reject directly. Treat terminal errors as possible gaps too.
+
+Only one pull can wait at a time. Use `close()` or break out of the loop to stop. Clean shutdown attempts unregistration and EXIT on an established connection. Aborting the signal interrupts setup, backoff or listening with `cancelled`. A quiet connection has no heartbeat or idle timeout. Set a signal deadline to bound the whole operation. Only `connected` and `gap` are safe for diagnostics. Never log the full update stream, credentials or raw errors. Reconcile missed or repeated events with independently verified history in your application.
+
 ## Handle failures
 
 | Error | Meaning |

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { AttendanceStream, TcpDevice } from 'zkteco-protocol-ts';
+import { AttendanceStream, AttendanceWatch, TcpDevice } from 'zkteco-protocol-ts';
 import { decodeAttendance, decodeUsers } from 'zkteco-protocol-ts/core';
 import { Attempt } from '../dist/session/attempt.js';
 import { connectAttempt, exitAttempt } from '../dist/session/control.js';
@@ -48,11 +48,12 @@ const host = '127.0.0.1';
 async function setup(t, overrides = {}, rows = {}) {
   const bus = new EventEmitter();
   const unhandled = [];
+  const config = {
+    checksumStrict: true, checksumVariant: 'classic', timeZone: 'UTC', readMode: 'direct',
+    commKey: 0, ...overrides, tcpHost: host, tcpPort: 0,
+  };
   const engine = new ProtocolEngine({
-    config: {
-      checksumStrict: true, checksumVariant: 'classic', timeZone: 'UTC', readMode: 'direct',
-      commKey: 0, ...overrides, tcpHost: host, tcpPort: 0,
-    },
+    config,
     device: { now, getIdentity: () => ({ name: 'Lab', platform: 'Sample', serial: '000042' }) }, bus,
     store: {
       getUsers: async () => [{ ...user, role: 0, password: '', card: 0 }],
@@ -69,6 +70,7 @@ async function setup(t, overrides = {}, rows = {}) {
   await engine.start();
   t.after(() => engine.stop());
   const endpoint = { host, port: engine.tcpPort, timeoutMs: 2000 };
+  config.tcpPort = endpoint.port; // Reuse the ephemeral loopback port if this test restarts the peer.
   return { bus, engine, endpoint, unhandled, device: new TcpDevice({ ...endpoint, retryOnTimeout: false }) };
 }
 
@@ -298,6 +300,33 @@ test('omitting event ACKs sustains this peer through orderly shutdown', { timeou
     }
   } finally {
     await stream.close();
+  }
+  assert.deepEqual(unhandled, []);
+});
+
+test('a restart and dropped registration produce separate gaps before delivery resumes', { timeout: 10000 }, async t => {
+  const { bus, endpoint, engine, unhandled } = await setup(t);
+  const watch = new AttendanceWatch({
+    ...endpoint, layout: 'event32', eventAck: 'omit', signal: t.signal, initialDelayMs: 5, maxRetries: 2,
+  });
+  const next = async () => (await watch.next()).value;
+  try {
+    assert.deepEqual(await next(), { type: 'connected', attempt: 1 });
+    bus.emit('punch', record);
+    const first = await next();
+    assert.equal(first.type, 'attendance');
+    await engine.stop();
+    assert.deepEqual(await next(), { type: 'gap', code: 'disconnected', attempt: 1, retryInMs: 5 });
+    bus.emit('punch', { ...record, deviceUserId: '000009' });
+    engine.setFault({ dropOnCommand: 500 });
+    await engine.start();
+    assert.deepEqual(await next(), { type: 'gap', code: 'disconnected', attempt: 2, retryInMs: 10 });
+    engine.clearFaults();
+    assert.deepEqual(await next(), { type: 'connected', attempt: 3 });
+    bus.emit('punch', record);
+    assert.deepEqual(await next(), first);
+  } finally {
+    await watch.close();
   }
   assert.deepEqual(unhandled, []);
 });

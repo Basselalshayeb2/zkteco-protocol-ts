@@ -1,13 +1,53 @@
-// Repeated local faults and recovery. Each failed stream must be replaced explicitly.
+// Compare explicit replacement with the opt-in retry policy on loopback.
 import assert from 'node:assert/strict';
 import { getEventListeners, once } from 'node:events';
 import { test } from 'node:test';
-import { AttendanceStream } from 'zkteco-protocol-ts';
+import { AttendanceStream, AttendanceWatch } from 'zkteco-protocol-ts';
 import { loopback } from '../test/fixtures/loopback.js';
 import { wire } from '../test/fixtures/session.js';
 import { peerPacket } from '../test/fixtures/peer-packet.js';
 
 const { register, unregister, eventAck } = wire;
+
+test('100 consecutive interrupted subscriptions, one watch and no lingering listeners', { timeout: 60000 }, async t => {
+  let socket;
+  let acks = 0;
+  const peer = await loopback(t, (client, hex, n) => {
+    if (hex === wire.connect) return client.write(wire.ready, 'hex');
+    if (hex === register) {
+      socket = client;
+      return client.write(Buffer.concat([Buffer.from(wire.bye1, 'hex'), event(n)]));
+    }
+    if (hex === unregister) return client.write(wire.bye, 'hex');
+    if (hex === wire.exit3) return client.write(wire.bye3, 'hex');
+    assert.equal(hex, eventAck);
+    if (++acks <= 100) client.end();
+  });
+  const controller = new AbortController();
+  const { signal } = controller;
+  const watch = new AttendanceWatch({
+    host: peer.host, port: peer.port, layout: 'event32', signal,
+    maxRetries: 100, initialDelayMs: 1, maxDelayMs: 1,
+  });
+  try {
+    for (let attempt = 1; attempt <= 101; attempt++) {
+      assert.deepEqual((await watch.next()).value, { type: 'connected', attempt });
+      assert.equal((await watch.next()).value.event.userId, String(attempt));
+      assert.equal(getEventListeners(signal, 'abort').length, 1);
+      if (attempt <= 100) assert.deepEqual((await watch.next()).value,
+        { type: 'gap', attempt, code: 'disconnected', retryInMs: 1 });
+    }
+    const closed = once(socket, 'close');
+    await watch.close();
+    await closed;
+    assert.equal(peer.connections, 101);
+    assert.equal(peer.sockets.size, 0);
+    assert.equal(acks, 101);
+    assert.equal(getEventListeners(signal, 'abort').length, 0);
+  } finally {
+    controller.abort();
+  }
+});
 
 function event(index, reply = 0) {
   const data = Buffer.alloc(32);

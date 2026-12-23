@@ -289,6 +289,14 @@ The registry recorded publication at 2026-12-23 22:03:35 UTC (December 24 in Mos
 
 Clean installations from the GitHub asset, npm `alpha` and the exact npm version matched all 56 files, imported both entry points, ran the clock example, rejected an invalid acknowledgement mode and passed the simulator comparison. Both public downloads matched the [release checksum](RELEASE.md). The registry reported `sha512-WRd+vLZUlWZcs8inI2vk2/luykCQGCVN9lUMxwGlYBMOn679E7kP4pCsPpgT3V8FAS1sg+XvqluTs/Exxkl8gQ==`. These checks establish distribution integrity and offline behavior only.
 
+## E027 | Attendance recovery | 2026-12-24
+
+[Decision 0020](decisions/0020-attendance-recovery.md) defines SDK policy. [Loopback tests](../test/watch-attendance.test.js) check fresh registration, duplicate preservation, final gap, a shared retry limit, cancellation during setup, backoff and listening, cleanup failures and terminal protocol errors. A refused local socket produced only the `network` category in the gap and exhaustion error. The signal listener count returned to zero.
+
+With the [pinned engine](SIMULATORS.md), the [restart test](../scripts/test-simulator.mjs) stopped the listener, emitted a synthetic punch while it was down, then dropped command 500 during the next registration. Attempts 1 and 2 reported gaps. Attempt 3 registered and delivered the repeated live event. This demonstrates re-registration on the simulator. The test does not model persistent device history.
+
+On Windows and Node 22.23.4, `npm run stress:recovery` passed 100 interruptions within one watch, 101 deliveries and ACKs, and the original 600 manual recoveries. Both left zero open peer sockets. `npm run stress:reads` returned 100,000 attendance records and 58,254 users across 127 ranges. A four-second event smoke run delivered and acknowledged 2,040 events. No hardware evidence or guarantee of continuous delivery follows from these checks.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
@@ -299,7 +307,7 @@ The [first clock check](CLOCK-CHECK.md) remains pending explicit device and oper
 | F18 | Unknown | Unverified | Read device information | Pending | E024 is offline only |
 | F18 | Unknown | Unverified | Connection authentication | Pending | E025 is offline only |
 | F18 | Unknown | Unverified | Read users and attendance | Pending | E012 is synthetic only |
-| F18 | Unknown | Unverified | Live attendance | Pending | E013, E020 and E022 are offline only |
+| F18 | Unknown | Unverified | Live attendance | Pending | E013, E020, E022 and E027 are offline only |
 | F18 | Unknown | Unverified | Enrollment and voice | No hardware implementation | E014 models outcomes only |
 
 ## Adding evidence

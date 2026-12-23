@@ -24,6 +24,25 @@ export interface AttendanceStreamOptions extends Endpoint {
 
 type Item = IteratorResult<AttendanceEvent, undefined>;
 
+/** Snapshot exactly the supported fields before opening or scheduling a retry. */
+export function streamOptions(options: AttendanceStreamOptions) {
+  const address = endpoint(options);
+  const { signal, layout, capacity = 64, eventAck = 'send', commKey } = options;
+  checkCommKey(commKey);
+  checkSignal(signal);
+  assertEventLayout(layout);
+  if (eventAck !== 'send' && eventAck !== 'omit') {
+    throw new TypeError('Invalid event acknowledgement mode');
+  }
+  if (!Number.isInteger(capacity) || capacity < 1 || capacity > 4096) {
+    throw new RangeError('Invalid event capacity');
+  }
+  return {
+    ...address, layout, capacity, eventAck,
+    ...(signal && { signal }), ...(commKey !== undefined && { commKey }),
+  };
+}
+
 /** One subscription, with no background reconnect or replay guarantee. */
 export class AttendanceStream implements AsyncIterableIterator<AttendanceEvent> {
   private readonly queue: AttendanceEvent[] = [];
@@ -42,17 +61,7 @@ export class AttendanceStream implements AsyncIterableIterator<AttendanceEvent> 
   ) {}
 
   static async open(options: AttendanceStreamOptions): Promise<AttendanceStream> {
-    const { host, port, timeoutMs } = endpoint(options);
-    const { signal, layout, capacity = 64, eventAck = 'send', commKey } = options;
-    checkCommKey(commKey);
-    checkSignal(signal);
-    assertEventLayout(layout);
-    if (eventAck !== 'send' && eventAck !== 'omit') {
-      throw new TypeError('Invalid event acknowledgement mode');
-    }
-    if (!Number.isInteger(capacity) || capacity < 1 || capacity > 4096) {
-      throw new RangeError('Invalid event capacity');
-    }
+    const { host, port, timeoutMs, signal, layout, capacity, eventAck, commKey } = streamOptions(options);
     if (signal?.aborted) throw new SessionError('cancelled');
     const deadline = performance.now() + timeoutMs;
     const channel = new TcpChannel(host, port);
