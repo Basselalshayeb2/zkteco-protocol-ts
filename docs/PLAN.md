@@ -98,6 +98,10 @@ The [preview decision](decisions/0015-preview.md) separates requests for public 
 
 The [source repository](https://github.com/Basselalshayeb2/zkteco-protocol-ts) is public under the [MIT license](../LICENSE). [Private security reporting](../SECURITY.md) is enabled. The [first npm alpha](https://www.npmjs.com/package/zkteco-protocol-ts/v/0.1.0-alpha.0) passed [clean registry installation checks](EVIDENCE.md#e019--first-npm-alpha--2026-12-22). Keep future publication separate from verification.
 
+## UDP feasibility | offline only
+
+The [datagram experiment](decisions/0022-udp-experiment.md) tests clock framing and loss on loopback. Keep the public SDK TCP-only until a real device need and matching response behavior are established.
+
 ## 7. Device validation | deferred
 
 When a test terminal is available, begin with the [one-read procedure](CLOCK-CHECK.md). Verify each operation independently before claiming compatibility. Revisit mismatched transfer headers and event acknowledgements with independent evidence. Use a second device to validate capability boundaries before adding general configuration machinery.

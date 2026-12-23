@@ -39,6 +39,7 @@
     "typecheck": "tsc -p tsconfig.core.json && tsc --noEmit",
     "build": "tsc",
     "test": "npm run build && node --test --test-timeout=15000 \"test/*.test.js\"",
+    "test:udp": "npm run build && node --test --test-timeout=10000 scripts/test-udp.mjs",
     "test:lab": "tsc -p tsconfig.lab.json && node --test --test-timeout=15000 \"lab/*.test.js\"",
     "check": "npm run typecheck && npm test && npm run test:lab",
     "demo": "npm run build && node examples/loopback.mjs",

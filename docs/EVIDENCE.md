@@ -305,6 +305,12 @@ Seven [opt-in comparisons](../scripts/test-simulator-enrollment.mjs) ran against
 
 [Decision 0021](decisions/0021-enrollment-evidence.md) tightens the lab contract. The simulator schedules synthetic state changes and supplies no physical capture evidence. The comparison cannot identify why an earlier client failed, establish F18 flag semantics or justify a device write.
 
+## E029 | Datagram clock experiment | 2026-12-24
+
+[E002](#e002--read-time-in-an-established-session--2026-12-18) records the manual's UDP description and pyzk 0.9 transport comparison. [Decision 0022](decisions/0022-udp-experiment.md) defines a local experiment. The [driver](../scripts/test-udp.mjs) uses actual UDP sockets restricted to loopback and compares all three requests with the inner portions of [fixed synthetic fixtures](../test/fixtures/session.js).
+
+All ten cases passed on Windows with Node 22.23.4. CONNECT, GET_TIME and EXIT matched. Wrong IDs, early and duplicate packets, a reply from another source port and a missing matching response could not complete a later exchange. Split or combined packets, a TCP wrapper, a bad checksum, an empty clock reply and a refusal all stopped the exchange. No automatic retry or fallback was attempted. This demonstrates local framing and policy only. The F18 transport remains unknown.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
