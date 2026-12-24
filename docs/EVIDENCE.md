@@ -333,6 +333,8 @@ Clean source checks on both systems with both Node versions passed 188 library t
 
 The release archive differs from the private candidate in the README, API guide and removal of the private flag. All compiled files are identical. A fresh installation from the [GitHub prerelease](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.1.0-alpha.3) matched all 58 files. Both entry points loaded, a pre-aborted watch rejected as expected, the clock example ran and all 14 simulator comparisons passed. A second clean installation also passed 37 tests covering recovery, device information and challenge handling. The anonymous download matched the [published checksum](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/download/v0.1.0-alpha.3/SHA256SUMS.txt).
 
+The npm `alpha` tag moved to `0.1.0-alpha.3` while `latest` stayed at `0.1.0-alpha.0`. Separate clean installations of `@alpha` and `@0.1.0-alpha.3` each matched all 58 files, loaded both entry points, ran the clock example and passed 37 installed API tests and 14 simulator comparisons. The npm and GitHub downloads had the same [SHA-256 checksum](RELEASE.md). The registry reported `sha512-lCF8Z7t0vwN0RZPjEYw/rdHJaBNEPW2duyyaGKswCmf1Zb/YiHC7wVMlrsTRdKyySgk7SV0RceYmzjdh+TIEbw==`.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
