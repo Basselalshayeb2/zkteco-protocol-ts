@@ -4,7 +4,7 @@ Work in small increments. End each milestone with a reproducible result and a sh
 
 ## Public SDK roadmap
 
-**[0.1.0-alpha.1](RELEASE.md) — protocol compatibility, offline checks complete.** [Alpha.2 is public](RELEASE.md) and [alpha.3 is a tested candidate](EVIDENCE.md#e031--short-tcp-writes--2026-12-24). Later versions are planning targets. Each release needs a separate review and publication decision.
+**[0.1.0-alpha.3](RELEASE.md) — connection recovery, [offline checks complete](EVIDENCE.md#e031--short-tcp-writes--2026-12-24).** Later versions are planning targets. Each release needs a separate review and publication decision.
 
 1. **Live attendance acknowledgements — implemented offline.** Keep the documented success reply by default. Allow an explicit opt-out for the [pinned simulator](SIMULATORS.md). Verify continued delivery, rejection of stray replies and clean shutdown in both modes. See [decision 0017](decisions/0017-event-ack.md).
 2. **Buffered downloads — investigated offline.** The [session probes](SIMULATORS.md) reproduced the simulator's nine-byte offer and prefixed ranges for both datasets. The public SDK still rejects that variant. [E021](EVIDENCE.md#e021--buffered-downloads--2026-12-23) records the limits of the evidence. Revisit support with an independent implementation or a designated device showing the same packet boundaries.
@@ -16,9 +16,9 @@ Work in small increments. End each milestone with a reproducible result and a sh
 
 Five [device information reads](API.md#device-information) passed offline checks. See [0018](decisions/0018-device-info.md) for the read-only policy and [E024](EVIDENCE.md#e024--device-information--2026-12-23) for evidence. The [opt-in handshake](decisions/0019-session-auth.md) matched the pyzk exchange on a scripted peer. [E025](EVIDENCE.md#e025--challenge-handling--2026-12-23) records the independent simulator's refusal.
 
-### 0.1.0-alpha.3 candidate
+### 0.1.0-alpha.3 live attendance recovery
 
-The [recovery iterator](decisions/0020-attendance-recovery.md) exposes gaps, bounds retries across registrations and supports cancellation. Check the [simulator restart](SIMULATORS.md) and review the package before publication.
+The [recovery iterator](decisions/0020-attendance-recovery.md) exposes gaps, bounds retries across registrations and supports cancellation. The [simulator restart test](SIMULATORS.md) covers a dropped registration and a subsequent recovery.
 
 | Target | Scope | Evidence needed |
 | --- | --- | --- |
@@ -94,7 +94,7 @@ Design write outcome and cleanup contracts first. Test ambiguous success, failed
 
 See [release status and verification](RELEASE.md) for evidence and outstanding decisions.
 
-The [preview decision](decisions/0015-preview.md) separates requests for public feedback from device support. The candidate contains a read-only TCP SDK and a pure protocol core. Its [independent simulator checks](SIMULATORS.md) record both agreements and known incompatibilities. The [API reference](API.md), local examples and contribution guide let reviewers try it without a device.
+The [preview decision](decisions/0015-preview.md) separates requests for public feedback from device support. The package contains a read-only TCP SDK and a pure protocol core. Its [independent simulator checks](SIMULATORS.md) record both agreements and known incompatibilities. The [API reference](API.md), local examples and contribution guide let reviewers try it without a device.
 
 The [source repository](https://github.com/Basselalshayeb2/zkteco-protocol-ts) is public under the [MIT license](../LICENSE). [Private security reporting](../SECURITY.md) is enabled. The [first npm alpha](https://www.npmjs.com/package/zkteco-protocol-ts/v/0.1.0-alpha.0) passed [clean registry installation checks](EVIDENCE.md#e019--first-npm-alpha--2026-12-22). Keep future publication separate from verification.
 

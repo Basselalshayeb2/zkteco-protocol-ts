@@ -43,7 +43,7 @@ The fourteen cases include expected failures. A green run means the observed beh
 | History and live fields | Switching stored state from 0 to 1 leaves the entire 32-byte live payload identical |
 | Live attendance, default | One `event32` reaches the consumer. The simulator treats command 2000 as unhandled. The next iterator call rejects with `unexpected-event` |
 | Live attendance, `eventAck: 'omit'` | 100 distinct sequential events arrive in order, followed by successful unregistration and EXIT. No unhandled commands |
-| Recovery (alpha.3 candidate) | Restart the engine on the same local port and inject a dropped registration. Two gaps precede successful re-registration and a repeated event. A punch emitted during downtime is absent |
+| Recovery (alpha.3) | Restart the engine on the same local port and inject a dropped registration. Two gaps precede successful re-registration and a repeated event. A punch emitted during downtime is absent |
 
 The field comparison and 100-event cases require `0.1.0-alpha.1` or later. Version `0.1.0-alpha.0` always sends ACKs. For this simulator only, the runner opens the stream with `AttendanceStream.open({ ...endpoint, layout: 'event32', eventAck: 'omit', signal: t.signal })`. Keep the default for unknown peers. See [decision 0017](decisions/0017-event-ack.md).
 

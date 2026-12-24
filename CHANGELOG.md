@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.1.0-alpha.3](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.1.0-alpha.3) - 2026-12-24
 
 - Added [AttendanceWatch](docs/API.md#recover-live-attendance) with opt-in live reconnect, bounded delays, gap notices and abortable setup. Existing subscriptions still use one connection. No automatic history replay or deduplication.
 - Enabled TCP_NODELAY for small SDK writes after [recovery timing comparisons](docs/decisions/0023-tcp-write-latency.md). The live event ACK option and retry limits are unchanged.

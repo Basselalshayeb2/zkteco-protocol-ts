@@ -125,7 +125,7 @@ Capacity defaults to 64 and accepts 1 through 4096 queued events. An interruptio
 
 ## Recover live attendance
 
-The `0.1.0-alpha.3` candidate adds `AttendanceWatch`. Construction validates a snapshot of the options synchronously. The first `next()` opens a subscription. Keep the existing `AttendanceStream` for one connection.
+Version `0.1.0-alpha.3` adds `AttendanceWatch`. Construction validates a snapshot of the options synchronously. The first `next()` opens a subscription. Keep the existing `AttendanceStream` for one connection.
 
 ```js
 import { AttendanceWatch } from 'zkteco-protocol-ts';

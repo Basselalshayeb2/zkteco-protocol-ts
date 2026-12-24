@@ -108,7 +108,7 @@ After building, `npm run stress:events -- 10 25` runs a local ten-second listene
 
 ## Recovery on loopback
 
-Run `npm run demo:recovery` in the candidate checkout. The [example](../examples/recovery.mjs) deliberately ends the first connection after one event. The [watch](API.md#recover-live-attendance) reports a gap, opens a second subscription and preserves a duplicate. Only the delivery count and connection notices are printed.
+Run `npm run demo:recovery` in a source checkout of `0.1.0-alpha.3` or later. The [example](../examples/recovery.mjs) deliberately ends the first connection after one event. The [watch](API.md#recover-live-attendance) reports a gap, opens a second subscription and preserves a duplicate. Only the delivery count and connection notices are printed.
 
 ## UDP experiment on loopback
 

@@ -19,7 +19,7 @@ npm install zkteco-protocol-ts@alpha
 node node_modules/zkteco-protocol-ts/examples/loopback.mjs
 ```
 
-The example starts a temporary local peer and reads March 1, 2000 at 01:02:03. To pin the device information release, use `npm install zkteco-protocol-ts@0.1.0-alpha.2`. The [GitHub prerelease](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.1.0-alpha.2) also includes the verified tarball and its checksum.
+The example starts a temporary local peer and reads March 1, 2000 at 01:02:03. To pin the release with opt-in live recovery, use `npm install zkteco-protocol-ts@0.1.0-alpha.3`. The [GitHub prerelease](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.1.0-alpha.3) also includes the verified tarball and its checksum.
 
 ## Run from source
 
@@ -33,7 +33,7 @@ npm run demo:info
 npm run demo:recovery
 ```
 
-The second example matches an attendance record to a user while preserving both the internal UID `4660` and the external ID `"000007"`. The third demonstrates the `0.1.0-alpha.2` device information reads and keeps the serial number out of the output. The fourth demonstrates [opt-in recovery](docs/API.md#recover-live-attendance) in the `alpha.3` candidate. Each example starts and closes its own loopback peer. To create a local tarball, run `npm run verify` followed by `npm pack --ignore-scripts`.
+The second example matches an attendance record to a user while preserving both the internal UID `4660` and the external ID `"000007"`. The third demonstrates the `0.1.0-alpha.2` device information reads and keeps the serial number out of the output. The fourth demonstrates [opt-in recovery](docs/API.md#recover-live-attendance) with `AttendanceWatch`. Each example starts and closes its own loopback peer. To create a local tarball, run `npm run verify` followed by `npm pack --ignore-scripts`.
 
 ## Read from a local test peer
 
@@ -74,7 +74,7 @@ The protocol reserves 31 slots for every month. The core preserves even February
 | Buffered transfers | Passed for the supported format | Different chunk format rejected |
 | Live attendance | Passed including interruption and recovery | Default ACK interrupts the stream after one event. With `eventAck: 'omit'`, the stream delivered 100 events. Live packets omit punch state |
 
-Do not treat transport acknowledgements as proof of durable event storage. A disconnected listener can miss events. A fresh subscription may receive duplicates. The `alpha.3` candidate can reconnect and report gaps. Reconciliation remains the caller's responsibility. Read [security guidance](SECURITY.md) before considering device access.
+Do not treat transport acknowledgements as proof of durable event storage. A disconnected listener can miss events. A fresh subscription may receive duplicates. Since `0.1.0-alpha.3`, `AttendanceWatch` can reconnect and report gaps. `AttendanceStream` still uses a single connection. Reconciliation remains the caller's responsibility. Read [security guidance](SECURITY.md) before considering device access.
 
 ## Help test the preview
 
