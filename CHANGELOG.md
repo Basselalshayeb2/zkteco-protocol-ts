@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added experimental `TcpDevice.createUser()` and `encodeUser72()` for ordinary users. Creation requires explicit opt-in and exclusive use of an isolated peer. The SDK checks capacity and identity conflicts, sends once and verifies readback. Unknown outcomes block further creation on that client.
+
 ## [0.1.0-alpha.3](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.1.0-alpha.3) - 2026-12-24
 
 - Added [AttendanceWatch](docs/API.md#recover-live-attendance) with opt-in live reconnect, bounded delays, gap notices and abortable setup. Existing subscriptions still use one connection. No automatic history replay or deduplication.

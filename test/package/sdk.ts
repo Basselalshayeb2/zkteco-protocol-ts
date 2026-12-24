@@ -1,10 +1,24 @@
 import {
   AttendanceStream, AttendanceWatch, TcpDevice, InvalidDeviceTimeError, SessionError,
   type AttendanceUpdate, type WatchAttendanceOptions,
+  type CreateUserOptions, type CreateUserResult,
   type AttendanceEvent, type DeviceTime, type DeviceUser, type AttendanceRecord, type DeviceCapacity,
 } from 'zkteco-protocol-ts';
 
 // Compile only. Exercise the consumer-facing types independently of internal imports.
+async function create(port: number, input: CreateUserOptions) {
+  const client = new TcpDevice({ host: '127.0.0.1', port, allowUserCreation: true });
+  try {
+    const result: CreateUserResult = await client.createUser(input);
+    if (result.status === 'created') return result.user.userId;
+    if (result.status === 'unknown') return result.stage;
+    if (result.status === 'not-started') return result.reason;
+    return result.status;
+  } finally {
+    await client.close();
+  }
+}
+
 async function watch(options: WatchAttendanceOptions) {
   const updates = new AttendanceWatch({ ...options, maxRetries: 2 });
   try {

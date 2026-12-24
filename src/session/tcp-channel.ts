@@ -86,7 +86,7 @@ export class TcpChannel {
     return this.closed;
   }
 
-  exchange<T extends object>(attempt: Attempt<T>, signal?: AbortSignal): Promise<T> {
+  exchange<T extends object>(attempt: Attempt<T>, signal?: AbortSignal, onDispatch?: () => void): Promise<T> {
     if (this.pending) return Promise.reject(new SessionError('busy'));
     if (this.destroyed) return Promise.reject(new SessionError('disconnected'));
     if (signal?.aborted) return Promise.reject(new SessionError('cancelled'));
@@ -119,7 +119,10 @@ export class TcpChannel {
       };
       const send = () => {
         attempt.tick(performance.now());
-        if (!settled()) socket.write(attempt.request);
+        if (settled()) return;
+        // After this boundary, even a local error cannot establish that a write had no effect.
+        onDispatch?.();
+        socket.write(attempt.request);
       };
       const expire = () => {
         const now = performance.now();

@@ -20,6 +20,21 @@ npm run test:simulator -- ../zk-test-peer
 
 The runner compiles the peer's protocol engine in a temporary directory with this project's TypeScript compiler. It starts the engine on an ephemeral port at 127.0.0.1 with strict inbound checks, classic outgoing checksums, a fixed UTC clock, synthetic rows, an in-memory event bus and a minimal test store. It does not install the simulator's dependencies, start its UI or use persistent records. The test only runs when called explicitly. Third-party source is excluded from the SDK and its npm artifact.
 
+## Separate user creation checks
+
+Run `npm run test:create-user` for the [scripted TCP cases](../test/writes/create-user.test.js). To exercise the same cases and the encoder tests against a fresh installation of the local archive, run `npm run check:package -- --create-user`.
+
+For the independent comparison, first review the checkout above, then run `npm run test:simulator:users -- ../zk-test-peer`. The [six checks](../scripts/test-simulator-users.mjs) supply a disposable in-memory store and exercise only the engine they start on loopback. All three commands run separately from `npm run verify` and take no device endpoint.
+
+| Case | Expected and observed |
+| --- | --- |
+| Empty directory, then same identity with another name | Created once, second attempt refused |
+| Existing row plus maximum name and ID widths | New row read back exactly, original user still visible |
+| Reused UID, ID or numeric alias | No write |
+| Full directory | No write |
+| Command 8 explicitly rejected | No row installed |
+| Refresh rejected after write | Unknown result, row present, further creation blocked |
+
 ## Separate enrollment experiments
 
 Only after reviewing the pinned checkout, run `npm run test:simulator:enrollment -- ../zk-test-peer` for the [seven isolated experiments](../scripts/test-simulator-enrollment.mjs). Unlike the regular comparison, these intentionally change synthetic in-memory state. They accept a checkout path only and connect exclusively to the engine they start on loopback. The mock discards generated template contents. No device address or credentials are needed. See [E028](EVIDENCE.md#e028--identity-and-capture-comparisons--2026-12-24) for the risks of numeric ID fallback and overwrite flags.

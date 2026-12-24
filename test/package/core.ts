@@ -1,9 +1,11 @@
 import {
-  decodeAttendance, decodeAttendanceEvent, decodeDeviceTime, decodePacket,
+  decodeAttendance, decodeAttendanceEvent, decodeDeviceTime, decodePacket, encodeUser72,
   decodeUsers, readTcpFrame, decodeDeviceCapacity, type DeviceCapacity, type DeviceTime,
 } from 'zkteco-protocol-ts/core';
 
 const clock: DeviceTime = decodeDeviceTime(new Uint8Array(4));
+const row = encodeUser72({ uid: 42, userId: '000007', nameBytes: Uint8Array.of(65) });
+if (row.length !== 72 || row[0] !== 42 || row[48] !== 48) throw new Error('Invalid user record');
 const counts: DeviceCapacity = decodeDeviceCapacity(new Uint8Array(80));
 if (counts.faces !== undefined || counts.users.count !== 0) throw new Error('Invalid capacity');
 const users = decodeUsers(new Uint8Array(4), 'user72');

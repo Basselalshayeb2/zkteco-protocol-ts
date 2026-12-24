@@ -73,6 +73,21 @@ export function decodeUsers(payload: Uint8Array, layout: UserLayout): UserRecord
   });
 }
 
+/** Strict comparison for creation. Keep all credential bytes inside the parser. */
+export function inspectUsers72(payload: Uint8Array, expected?: Uint8Array) {
+  return rows(payload, 72, (view, bytes) => {
+    const field = bytes.subarray(48, 72);
+    const userId = readTextId(field);
+    if (!userId || userId.trim() !== userId || field.subarray(userId.length).some(byte => byte !== 0)) {
+      throw new RecordFormatError('Ambiguous directory identifier');
+    }
+    return {
+      uid: view.getUint16(0, true), userId,
+      matches: expected?.length === 72 && bytes.every((byte, index) => byte === expected[index]),
+    };
+  });
+}
+
 export function decodeAttendance(payload: Uint8Array, layout: AttendanceLayout): AttendanceRecord[] {
   switch (layout) {
     case 'attendance40':

@@ -1,4 +1,5 @@
 export { TcpDevice, type TcpDeviceOptions } from './sdk/tcp-device.js';
+export type { CreateUserOptions, CreateUserResult } from './sdk/create-user.js';
 export { InvalidDeviceTimeError } from './sdk/device-time.js';
 export { SessionError, type SessionErrorCode } from './session/errors.js';
 export type { DeviceTime } from './protocol/device-time.js';

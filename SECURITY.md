@@ -12,4 +12,6 @@ Starting in `0.1.0-alpha.2`, the SDK answers a CONNECT challenge only if the cal
 
 Keep the key, original options object, serial numbers, authentication messages and network traces out of logs and issue reports. Obtain credentials from a private application-managed source. Never embed them in client-side bundles. Closing the client drops its reference to the key. JavaScript cannot guarantee erasure of every copy. Stop on rejection and confirm the configuration independently.
 
+Keep experimental user creation disabled outside an isolated test peer with a single writer. A concurrent change can turn an intended creation into an overwrite. On an unknown result stop writes, preserve the unresolved outcome privately across process restarts and reconcile the directory before proceeding. Never replay a write automatically.
+
 Treat all returned records and event streams as sensitive. The project examples use synthetic data only. Unexpected unsolicited traffic, dropped connections and queue overflow require investigation before resuming event consumption.

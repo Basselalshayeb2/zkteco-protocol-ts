@@ -9,6 +9,7 @@ import { readCapacity, readDeviceText, type TextField } from '../session/device-
 import { SessionError } from '../session/errors.js';
 import { TcpChannel } from '../session/tcp-channel.js';
 import { TimeReadAttempt } from '../session/time-read-attempt.js';
+import { createUserOnce, prepareCreation, type CreateUserOptions, type CreateUserResult } from './create-user.js';
 import { validateDeviceTime } from './device-time.js';
 import { parseDeviceText } from './device-info.js';
 import { parseUsers, parseAttendance, type DeviceUser } from './records.js';
@@ -19,22 +20,26 @@ export interface TcpDeviceOptions extends Endpoint {
   commKey?: number;
   /** Reserve half of the budget for a single fresh-session read retry. Default true. */
   retryOnTimeout?: boolean;
+  /** Experimental. Enable only with exclusive access to an isolated test peer. Defaults to false. */
+  allowUserCreation?: boolean;
 }
 
-/** Opens lazily on the first read. Concurrent calls fail with a busy error. */
+/** Opens lazily on the first operation. Concurrent calls fail with a busy error. */
 export class TcpDevice {
   private readonly options: Required<Omit<TcpDeviceOptions, 'commKey'>>;
   #commKey: number | undefined;
+  #creationNeedsReview = false;
   private channel: TcpChannel | undefined;
   private connection: Connection | undefined;
   private busy = false;
   private closing?: Promise<void>;
 
-  constructor({ retryOnTimeout = true, commKey, ...options }: TcpDeviceOptions) {
+  constructor({ retryOnTimeout = true, allowUserCreation = false, commKey, ...options }: TcpDeviceOptions) {
     if (typeof retryOnTimeout !== 'boolean') throw new TypeError('Expected a boolean retryOnTimeout');
+    if (typeof allowUserCreation !== 'boolean') throw new TypeError('Expected a boolean allowUserCreation');
     checkCommKey(commKey);
     this.#commKey = commKey;
-    this.options = { ...endpoint(options), retryOnTimeout };
+    this.options = { ...endpoint(options), retryOnTimeout, allowUserCreation };
   }
 
   private checkOpen(signal?: AbortSignal): void {
@@ -107,6 +112,22 @@ export class TcpDevice {
     return this.run(signal, false, async (session, deadline) => {
       const bytes = await readDataset(session, 'users', deadline, signal);
       return parseUsers(bytes, layout, decoder);
+    });
+  }
+
+  /** Experimental single-writer creation. An unknown outcome blocks further writes on this client. */
+  async createUser(options: CreateUserOptions): Promise<CreateUserResult> {
+    this.checkOpen();
+    if (!this.options.allowUserCreation) throw new SessionError('writes-disabled');
+    if (this.#creationNeedsReview) return { status: 'not-started', reason: 'review-required' };
+    const request = prepareCreation(options);
+    return this.run(request.signal, false, async (session, deadline) => {
+      const result = await createUserOnce(session, deadline, request);
+      if (result.status === 'unknown') {
+        this.#creationNeedsReview = true;
+        await this.discard();
+      }
+      return result;
     });
   }
 

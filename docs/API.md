@@ -23,7 +23,7 @@ export async function readClock(port, signal) {
 }
 ```
 
-`new TcpDevice(options)` opens lazily. One client permits one operation at a time. Await each read before starting the next. Use a separate instance after close.
+`new TcpDevice(options)` opens lazily. One client permits one operation at a time. Await each operation before starting the next. Use a separate instance after close.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -31,6 +31,7 @@ export async function readClock(port, signal) {
 | `port` | 4370 | Integer from 1 through 65535 |
 | `timeoutMs` | 5000 | Integer from 1 through 2147483647. Includes setup and protocol exchanges |
 | `retryOnTimeout` | true | Reserve the second half of the clock budget for a single fresh-session read retry |
+| `allowUserCreation` | false | Enable [experimental creation](#create-an-ordinary-user) on an isolated test peer |
 | `commKey` | Omitted | Positive integer through 4,294,967,295. Respond only to a CONNECT challenge |
 
 The initial connection must succeed within the first attempt's budget. A timeout while waiting for GET_TIME can trigger the retry. A handshake failure, malformed reply, disconnect or device refusal stops the operation. Set `retryOnTimeout: false` for one attempt with the full budget. Device information, user and attendance reads always use the full budget once.
@@ -98,6 +99,39 @@ Offsets start at zero within one stored row or live payload. The four-byte histo
 
 Bulk reads accept at most 4 MiB including the four-byte prefix and at most 100,000 rows. A buffered transfer requires a successful release before returning rows. An interrupted read can leave remote cleanup uncertain. The SDK has no attendance deletion operation.
 
+## Create an ordinary user
+
+**Unreleased, experimental.** Use only with a disposable test peer under exclusive control. The published `0.1.0-alpha.3` package does not include this method. Command 8 can overwrite data if another writer races the directory check. A client cannot lock the device or other SDK instances. Never enable this operation on a production terminal.
+
+```js
+// Use inside the loopback example with its temporary peer and TcpDevice import.
+const client = new TcpDevice({ host: '127.0.0.1', port: peer.port, allowUserCreation: true });
+try {
+  const result = await client.createUser({
+    layout: 'user72', uid: 4660, userId: '000007', name: 'Demo',
+  });
+  // Only print the outcome. Keep identity data private.
+  console.log(result.status);
+} finally {
+  await client.close();
+}
+```
+
+Run `npm run demo:create-user` from the source checkout for a self-contained example. In an application, retain the result separately from any close failure.
+
+`createUser(options: CreateUserOptions): Promise<CreateUserResult>` accepts an optional `signal`. Set `layout` to `'user72'`, `uid` to an integer from 1 through 65535, `userId` to a string of one to nine decimal ASCII digits and `name` to 1–24 printable ASCII characters with at least one non-space character. The SDK preserves leading zeros but treats `7` and `000007` as a collision. There is no automatic ID allocation, truncation, privileged role, password, card, update, deletion or enrollment option.
+
+One deadline covers connection, capacity, a full directory read, the write, refresh and a second directory read. No retry or terminal disable command is sent. Existing rows must have unique positive UIDs and unambiguous decimal IDs within the same width. Ordinary reads retain their broader ID support.
+
+| Result | Meaning and response |
+| --- | --- |
+| `created` | `user` contains the confirmed identity and name. The new row matched all 72 bytes, the count grew by one and all earlier UID and ID pairs remained. Durability after a restart is unverified. |
+| `not-started` | No user write was sent. Inspect `reason` for `already-exists`, `identity-conflict`, `capacity-full`, `inconsistent-directory`, `dataset-limit` or `review-required`. An existing identity with a different name is still an existing identity. |
+| `rejected` | The peer explicitly refused the write with an empty error acknowledgement. Investigate before proceeding. |
+| `unknown` | A change may have happened. Inspect `stage` (`write`, `refresh`, `verify`) and `reason` (session code, `invalid-directory`, `verification-mismatch` or `unexpected-error`). Stop writes and reconcile privately using a fresh read. |
+
+Invalid options, malformed preflight records and session failures before dispatch reject the promise. Cancellation after dispatch may leave an installed user and returns `unknown` when completion cannot be verified. An unknown outcome retires the connection and blocks further creation on this instance. Reads remain available unless the client was closed. Persist unresolved outcomes outside the client across restarts. Never automatically replay the operation or delete a user to compensate.
+
 ## Listen for events
 
 ```js
@@ -164,6 +198,7 @@ Only one pull can wait at a time. Use `close()` or break out of the loop to stop
 
 | Session codes | Interpretation |
 | --- | --- |
+| `writes-disabled` | Creation was called without explicit opt-in |
 | `busy`, `closed`, `cancelled` | Overlap, terminal close or caller cancellation |
 | `network`, `timeout`, `disconnected`, `truncated` | Network failure, budget expiry, EOF or incomplete frame at EOF |
 | `auth-required`, `auth-rejected` | Unanswered challenge or rejected authorization. Check the configured key and peer compatibility before retrying |
@@ -183,6 +218,7 @@ Import from `zkteco-protocol-ts/core`. Inputs are Uint8Array views, including No
 | `encodePacket(packet, profile?)`, `decodePacket(bytes, profile?)` | Packet fields are `code`, `sessionId`, `replyId` and `data`. Decoding yields `valid` or `invalid`. Correlate IDs separately |
 | `encodeTcpFrame(bytes, profile?)`, `readTcpFrame(bytes, profile?)` | Wrap an inner packet or read one envelope. On `incomplete` retain the prefix. On `complete` advance by `consumed`. Stop on `invalid` |
 | `decodeUsers(bytes, layout)`, `decodeAttendance(bytes, layout)` | Expect the full length-prefixed dataset. Users expose copied `nameBytes`. Attendance includes raw calendar fields |
+| `encodeUser72({ uid, userId, nameBytes })` | One unprefixed 72-byte ordinary row with zeroed credentials. Same ID limits as creation. Supply 1–24 nonzero name bytes. Text encoding belongs to the caller |
 | `decodeAttendanceEvent(bytes, layout)` | Expect the payload of one event, without packet headers or a length prefix |
 | `decodeDeviceCapacity(bytes)` | Decode an 80- or 92-byte capacity payload, excluding packet headers |
 

@@ -8,7 +8,7 @@
 
 **Alpha preview · Node.js 22+ · ESM · Zero runtime dependencies**
 
-Tested with local peers and an independent simulator. Physical terminal compatibility is unverified, including the F18. There are no device writes or biometric enrollment. Version `0.1.0-alpha.2` adds [opt-in communication key support](docs/API.md#communication-key) tested with scripted peers.
+Tested with local peers and an independent simulator. Physical terminal compatibility is unverified, including the F18. The published `0.1.0-alpha.3` SDK supports reads and live attendance only. This source checkout adds an unreleased, disabled-by-default [user creation experiment](docs/EXAMPLES.md#create-a-synthetic-user) for isolated peers. Biometric enrollment remains outside the SDK. Version `0.1.0-alpha.2` adds [opt-in communication key support](docs/API.md#communication-key) tested with scripted peers.
 
 ## Install the alpha
 

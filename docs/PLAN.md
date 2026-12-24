@@ -6,6 +6,12 @@ Work in small increments. End each milestone with a reproducible result and a sh
 
 **[0.1.0-alpha.3 published](RELEASE.md) — connection recovery, [offline checks complete](EVIDENCE.md#e031--short-tcp-writes--2026-12-24).** Later versions are planning targets. Each release needs a separate review and publication decision.
 
+### 0.2.0-alpha.0 user management in progress
+
+The first [creation operation](API.md#create-an-ordinary-user) is implemented locally for isolated peers. [Decision 0024](decisions/0024-user-creation.md) explains the single-writer assumption. [E033](EVIDENCE.md#e033--ordinary-user-creation--2026-12-24) records the comparison and failure cases. Next, test whether a name change can preserve all other record bytes. Keep deletion and enrollment separate. Physical writes require a designated disposable target and operation approval.
+
+### 0.1.0-alpha.1 compatibility investigations
+
 1. **Live attendance acknowledgements — implemented offline.** Keep the documented success reply by default. Allow an explicit opt-out for the [pinned simulator](SIMULATORS.md). Verify continued delivery, rejection of stray replies and clean shutdown in both modes. See [decision 0017](decisions/0017-event-ack.md).
 2. **Buffered downloads — investigated offline.** The [session probes](SIMULATORS.md) reproduced the simulator's nine-byte offer and prefixed ranges for both datasets. The public SDK still rejects that variant. [E021](EVIDENCE.md#e021--buffered-downloads--2026-12-23) records the limits of the evidence. Revisit support with an independent implementation or a designated device showing the same packet boundaries.
 3. **Live field meanings — investigated offline.** The simulator omits state in live events. The SDK preserves both raw bytes as pyzk does. [E022](EVIDENCE.md#e022--live-and-stored-attendance-fields--2026-12-23) records the comparison. Verify direction separately for each model, firmware and operation.

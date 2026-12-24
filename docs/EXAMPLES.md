@@ -110,6 +110,10 @@ After building, `npm run stress:events -- 10 25` runs a local ten-second listene
 
 Run `npm run demo:recovery` in a source checkout of `0.1.0-alpha.3` or later. The [example](../examples/recovery.mjs) deliberately ends the first connection after one event. The [watch](API.md#recover-live-attendance) reports a gap, opens a second subscription and preserves a duplicate. Only the delivery count and connection notices are printed.
 
+## Create a synthetic user
+
+Run `npm run demo:create-user` in this source checkout. The [example](../examples/create-user.mjs) starts a temporary local peer, creates one ordinary user and attempts the same identity with a different name. It prints `created` then `not-started already-exists` and verifies that the peer received one write. It takes no device address. See [outcomes](API.md#create-an-ordinary-user) and the [optional comparison](SIMULATORS.md#separate-user-creation-checks).
+
 ## UDP experiment on loopback
 
 Run `npm run test:udp` to check a synthetic clock session, loss, reordered and duplicate datagrams and framing failures. The [experiment](decisions/0022-udp-experiment.md) takes no endpoint and exposes no SDK transport.

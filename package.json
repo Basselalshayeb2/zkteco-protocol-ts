@@ -1,6 +1,6 @@
 {
   "name": "zkteco-protocol-ts",
-  "version": "0.1.0-alpha.3",
+  "version": "0.2.0-alpha.0",
   "license": "MIT",
   "description": "Independent ZKTeco SDK for Node.js and TypeScript. Read attendance logs, live events, users and device time over TCP.",
   "keywords": [
@@ -39,6 +39,8 @@
     "typecheck": "tsc -p tsconfig.core.json && tsc --noEmit",
     "build": "tsc",
     "test": "npm run build && node --test --test-timeout=15000 \"test/*.test.js\"",
+    "test:create-user": "npm run build && node --test --test-timeout=15000 test/writes/create-user.test.js",
+    "test:simulator:users": "npm run build && node scripts/test-simulator-users.mjs",
     "test:udp": "npm run build && node --test --test-timeout=10000 scripts/test-udp.mjs",
     "test:lab": "tsc -p tsconfig.lab.json && node --test --test-timeout=15000 \"lab/*.test.js\"",
     "check": "npm run typecheck && npm test && npm run test:lab",
@@ -46,6 +48,7 @@
     "demo:attendance": "npm run build && node examples/attendance.mjs",
     "demo:recovery": "npm run build && node examples/recovery.mjs",
     "demo:info": "npm run build && node examples/device-info.mjs",
+    "demo:create-user": "npm run build && node examples/create-user.mjs",
     "test:simulator:enrollment": "npm run build && tsc -p tsconfig.lab.json && node scripts/test-simulator-enrollment.mjs",
     "test:simulator": "npm run build && node scripts/test-simulator.mjs",
     "check:clock": "npm run build && node scripts/clock-check.mjs",

@@ -335,6 +335,18 @@ The release archive differs from the private candidate in the README, API guide 
 
 The npm `alpha` tag moved to `0.1.0-alpha.3` while `latest` stayed at `0.1.0-alpha.0`. Separate clean installations of `@alpha` and `@0.1.0-alpha.3` each matched all 58 files, loaded both entry points, ran the clock example and passed 37 installed API tests and 14 simulator comparisons. The npm and GitHub downloads had the same [SHA-256 checksum](RELEASE.md). The registry reported `sha512-lCF8Z7t0vwN0RZPjEYw/rdHJaBNEPW2duyyaGKswCmf1Zb/YiHC7wVMlrsTRdKyySgk7SV0RceYmzjdh+TIEbw==`.
 
+## E033 | Ordinary user creation | 2026-12-24
+
+**Documented** — The [2006-12-01 manual](https://www.scribd.com/document/54798939/Communication-Protocol-Manual-CMD) lists user upload (8, p. 10) and internal data refresh (1013, p. 9) in the indexed transcription. It does not establish an atomic create operation or this exact 72-byte profile. The [F19 user notes](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/sections/data-user.md) describe creating or overwriting an entry and disabling input around write and refresh.
+
+**Implementation comparison** — Installed pyzk 0.9 identified in E002, `zk/base.py` lines 847–888, selects a 28- or 72-byte record. Its wide `set_user` sends a plain row then requests refresh without disabling input itself. For the [fixed vector](../test/user-write.test.js), use a disconnected stub with 72-byte mode, UTF-8, a successful command recorder and a refresh recorder. Calling `ZK.set_user` with UID 4660, external ID `000007`, name `Demo` and ordinary defaults produced command 8 with 72 bytes (SHA-256 `d6cd306794199040ad0f1fa78391ef8162b387ad4a2a8865dde604caa6c052bc`) followed by refresh. The core produced identical bytes.
+
+Compared npm sources statically from integrity-checked archives. [zklib-ts 1.0.8](https://registry.npmjs.org/zklib-ts/1.0.8) `dist/index.es.js` lines 798–819 writes UID zero. [zklib-js 1.3.5](https://registry.npmjs.org/zklib-js/1.3.5) `zklibtcp.js` lines 611–634 uses an explicit UID and calls `userId.toString(9)`, which can change numeric IDs. [zkteco-js 1.7.2](https://registry.npmjs.org/zkteco-js/1.7.2) `src/ztcp.js` lines 982–1008 uses an explicit UID, a 24-byte name and nine bytes for the ID. pyzk's wide ID field allows more bytes. We chose the narrower width and require a string. No evidence here establishes safe automatic UID allocation.
+
+**Offline observations** — The pinned [simulator codec](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/protocol/records.ts#L47-L84) accepts plain and tagged rows. Its [handler](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L637-L655) can replace an existing UID. All six [independent checks](../scripts/test-simulator-users.mjs) passed with synthetic in-memory users. They covered empty and populated directories, duplicate and alias refusal, capacity, command rejection and refresh failure. After a successful write and failed refresh the new entry was visible on a new session. The SDK reported `unknown` and blocked a further creation.
+
+All 31 [loopback checks](../test/writes/create-user.test.js) passed, including a lost reply, cancellation before and after dispatch, conflicting identifiers and changed privilege bytes at readback. See [reproduction steps](SIMULATORS.md#separate-user-creation-checks) and [0024](decisions/0024-user-creation.md). F18 field widths, ID normalization, refresh timing, concurrent writers, persistence and input availability remain unverified.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
@@ -346,6 +358,7 @@ The [first clock check](CLOCK-CHECK.md) remains pending explicit device and oper
 | F18 | Unknown | Unverified | Connection authentication | Pending | E025 is offline only |
 | F18 | Unknown | Unverified | Read users and attendance | Pending | E012 is synthetic only |
 | F18 | Unknown | Unverified | Live attendance | Pending | E013, E020, E022 and E027 are offline only |
+| F18 | Unknown | Unverified | Create ordinary user | Pending separate approval | E033 is offline only |
 | F18 | Unknown | Unverified | Enrollment and voice | No hardware implementation | E014 and E028 are offline only |
 
 ## Adding evidence
