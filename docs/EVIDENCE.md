@@ -327,6 +327,12 @@ For a diagnostic run, reduce the manual test's round count from 100 to 5 in a di
 
 Clean source checks on both systems with both Node versions passed 188 library tests, 33 lab tests, 14 simulator comparisons, seven isolated enrollment comparisons and ten UDP experiments. The 58-file private candidate passed installed-package checks on Windows and Ubuntu. On Ubuntu, both Node versions also passed 37 tests of the installed recovery, information and challenge APIs. No hardware was contacted.
 
+## E032 | Attendance recovery prerelease | 2026-12-24
+
+[Commit ad0c51c](https://github.com/Basselalshayeb2/zkteco-protocol-ts/commit/ad0c51cb25c0f8ee69c2db61d1c902850e9c4e55) passed the [main](https://github.com/Basselalshayeb2/zkteco-protocol-ts/actions/runs/51568371192) and [tag](https://github.com/Basselalshayeb2/zkteco-protocol-ts/actions/runs/51568371735) CI matrices on Windows and Ubuntu with Node 22 and 24. A clean local archive passed 188 library tests, 33 lab tests, 14 simulator comparisons, seven enrollment experiments, ten UDP tests and both recovery stress cases. All experiments used synthetic data. No physical device was involved.
+
+The release archive differs from the private candidate in the README, API guide and removal of the private flag. All compiled files are identical. A fresh installation from the [GitHub prerelease](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.1.0-alpha.3) matched all 58 files. Both entry points loaded, a pre-aborted watch rejected as expected, the clock example ran and all 14 simulator comparisons passed. A second clean installation also passed 37 tests covering recovery, device information and challenge handling. The anonymous download matched the [published checksum](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/download/v0.1.0-alpha.3/SHA256SUMS.txt).
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.

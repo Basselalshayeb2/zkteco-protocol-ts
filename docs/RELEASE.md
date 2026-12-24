@@ -2,6 +2,8 @@
 
 ## 0.1.0-alpha.3
 
+The [GitHub prerelease](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.1.0-alpha.3) includes the package and checksum file. SHA-256 for `zkteco-protocol-ts-0.1.0-alpha.3.tgz` is `a9a38f20ba23641a86c69eb3062a9e14e8b06cfa21a26e67137f40665ee243de`. See [E032](EVIDENCE.md#e032--attendance-recovery-prerelease--2026-12-24) for the clean installation checks.
+
 This version adds [opt-in attendance recovery](API.md#recover-live-attendance). The [enrollment experiments](SIMULATORS.md#separate-enrollment-experiments), [UDP checks](decisions/0022-udp-experiment.md) and [one-read helper](CLOCK-CHECK.md) are source-only tools. None is distributed through the SDK. No model or firmware is hardware-verified. [E031](EVIDENCE.md#e031--short-tcp-writes--2026-12-24) records cross-platform checks and the TCP latency fix.
 
 ## 0.1.0-alpha.2

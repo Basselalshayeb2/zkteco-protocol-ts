@@ -19,7 +19,7 @@ npm install zkteco-protocol-ts@alpha
 node node_modules/zkteco-protocol-ts/examples/loopback.mjs
 ```
 
-The example starts a temporary local peer and reads March 1, 2000 at 01:02:03. To pin the release with opt-in live recovery, use `npm install zkteco-protocol-ts@0.1.0-alpha.3`. The [GitHub prerelease](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.1.0-alpha.3) also includes the verified tarball and its checksum.
+The example starts a temporary local peer and reads March 1, 2000 at 01:02:03. To install `0.1.0-alpha.3` with opt-in live recovery directly from GitHub, use `npm install https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/download/v0.1.0-alpha.3/zkteco-protocol-ts-0.1.0-alpha.3.tgz`. The [GitHub prerelease](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.1.0-alpha.3) also includes the verified tarball and its checksum.
 
 ## Run from source
 
