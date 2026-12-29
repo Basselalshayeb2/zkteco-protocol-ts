@@ -4,7 +4,9 @@
 
 The [GitHub prerelease](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.2.0-alpha.0) includes read-only previews and separately enabled experimental creation and rename. The earlier `0.1.0-alpha.3` remains available for read-only consumers. Enrollment remains a separate simulation. No F18 operation has been verified.
 
-Install the verified GitHub package with `npm install https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/download/v0.2.0-alpha.0/zkteco-protocol-ts-0.2.0-alpha.0.tgz`. Its [SHA-256 checksum](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/download/v0.2.0-alpha.0/SHA256SUMS.txt) is `9d3e805b701b20555c7559aa3045d6d5c03767d4a1929dd7f714636ca6d4cc71`. See [E041](EVIDENCE.md#e041--user-management-prerelease--2026-12-29) for the public download and clean installation checks.
+Install the [npm release](https://www.npmjs.com/package/zkteco-protocol-ts/v/0.2.0-alpha.0) with `npm install zkteco-protocol-ts@0.2.0-alpha.0`. At publication `alpha` selected this version and `latest` stayed on `0.1.0-alpha.0`.
+
+Install the identical GitHub package with `npm install https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/download/v0.2.0-alpha.0/zkteco-protocol-ts-0.2.0-alpha.0.tgz`. Its [SHA-256 checksum](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/download/v0.2.0-alpha.0/SHA256SUMS.txt) is `9d3e805b701b20555c7559aa3045d6d5c03767d4a1929dd7f714636ca6d4cc71`. See [E041](EVIDENCE.md#e041--user-management-prerelease--2026-12-29) for the public download and clean installation checks.
 
 1. Run `npm run verify` and `npm run demo:preview-users`. Review the [user API](API.md#preview-a-user-change) and the [refresh side effect](EVIDENCE.md#e035--name-only-user-updates--2026-12-28).
 2. Opt into the synthetic writes with `npm run verify:users`. This builds the package, installs a temporary archive, checks the public SDK and core against both suites, then runs the creation and rename examples. Every peer is local and disposable.

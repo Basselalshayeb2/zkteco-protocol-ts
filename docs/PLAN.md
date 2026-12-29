@@ -4,9 +4,9 @@ Work in small increments. End each milestone with a reproducible result and a sh
 
 ## Public SDK roadmap
 
-**[0.2.0-alpha.0 on GitHub](RELEASE.md) — user management preview, [archive verified](EVIDENCE.md#e041--user-management-prerelease--2026-12-29).** Later versions are planning targets. Each release needs a separate review and publication decision.
+**[0.2.0-alpha.0 published](RELEASE.md) — user management preview, [archive verified](EVIDENCE.md#e041--user-management-prerelease--2026-12-29).** Later versions are planning targets. Each release needs a separate review and publication decision.
 
-### 0.2.0-alpha.0 user management | GitHub prerelease
+### 0.2.0-alpha.0 user management | published
 
 The [creation operation](API.md#create-an-ordinary-user) is limited to disposable test peers. [Decision 0024](decisions/0024-user-creation.md) explains the single-writer assumption. [E033](EVIDENCE.md#e033--ordinary-user-creation--2026-12-24) records the comparison and failure cases. [Rename](API.md#rename-an-existing-user) now preserves unrelated bytes in the outgoing row. Both operations verify the complete directory after refresh. [Decision 0025](decisions/0025-user-rename.md) and [E035](EVIDENCE.md#e035--name-only-user-updates--2026-12-28) explain the simulator role change that prompted stricter verification.
 

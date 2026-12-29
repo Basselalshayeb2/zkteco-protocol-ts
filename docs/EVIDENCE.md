@@ -455,6 +455,8 @@ The Node 22 process started before the preview refactor. The Node 24 process inc
 
 An anonymous download of both [GitHub assets](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.2.0-alpha.0) matched the uploaded files. The archive is 38,439 bytes with [SHA-256](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/download/v0.2.0-alpha.0/SHA256SUMS.txt) `9d3e805b701b20555c7559aa3045d6d5c03767d4a1929dd7f714636ca6d4cc71`. Separate clean installations from the GitHub URL on Windows with Node 22.23.4 and 24.11.1 matched all 68 files. Each ran the clock example, 56 user management checks and 12 independent simulator comparisons. No hardware operation was performed.
 
+The [npm release](https://www.npmjs.com/package/zkteco-protocol-ts/v/0.2.0-alpha.0) moved `alpha` to `0.2.0-alpha.0` and left `latest` at `0.1.0-alpha.0`. The public registry download matched the GitHub SHA-256 above. Fresh Windows installs of `@alpha` on Node 22.23.4 and `@0.2.0-alpha.0` on Node 24.11.1 each matched all 68 release files, ran the loopback example and passed 56 user management tests and 12 simulator checks. The registry integrity value matched the local archive, `sha512-FLj3m5Z9FMYPLvM93ggcFeg4QuXkII3qKk7XQJNlE5kUNhKb7Xq93byV332UWCDEfxuR+4D45A/SIseu2YvvLw==`.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.

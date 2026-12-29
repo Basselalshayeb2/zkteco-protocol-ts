@@ -14,10 +14,10 @@ Tested with local peers and an independent simulator. Physical terminal compatib
 
 ## Install the alpha
 
-Install the [0.2.0-alpha.0 GitHub prerelease](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.2.0-alpha.0) in a Node.js project and run its bundled example without hardware.
+Install the [npm alpha](https://www.npmjs.com/package/zkteco-protocol-ts/v/0.2.0-alpha.0) in a Node.js project and run its bundled example without hardware.
 
 ```sh
-npm install https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/download/v0.2.0-alpha.0/zkteco-protocol-ts-0.2.0-alpha.0.tgz
+npm install zkteco-protocol-ts@alpha
 node node_modules/zkteco-protocol-ts/examples/loopback.mjs
 ```
 
