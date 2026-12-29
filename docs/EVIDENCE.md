@@ -449,6 +449,12 @@ The Node 22 process started before the preview refactor. The Node 24 process inc
 
 **Limits** — The peers are synthetic and use local TCP. No physical device, real user records or biometric data were involved. These results establish neither firmware behavior nor durability, exclusive access or recovery of events during a real outage.
 
+## E041 | User management prerelease | 2026-12-29
+
+[Commit d7f80d1](https://github.com/Basselalshayeb2/zkteco-protocol-ts/commit/d7f80d16d374561d7f7c74589073bfd3fe8b57c7) passed the [main](https://github.com/Basselalshayeb2/zkteco-protocol-ts/actions/runs/52429957300) and [tag](https://github.com/Basselalshayeb2/zkteco-protocol-ts/actions/runs/52430252640) checks on Windows and Ubuntu, each with Node 22 and 24. The default matrix skips opt-in writes. A [separate run on the tag](https://github.com/Basselalshayeb2/zkteco-protocol-ts/actions/runs/52430583167) passed the experimental user write step on all four combinations using disposable loopback peers. The local verification ran 201 library checks and 42 lab checks. The [release archive](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/download/v0.2.0-alpha.0/zkteco-protocol-ts-0.2.0-alpha.0.tgz) differs from the private candidate in E039 only in the README, API guide and removal of the private manifest flag. The compiled files are identical.
+
+An anonymous download of both [GitHub assets](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.2.0-alpha.0) matched the uploaded files. The archive is 38,439 bytes with [SHA-256](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/download/v0.2.0-alpha.0/SHA256SUMS.txt) `9d3e805b701b20555c7559aa3045d6d5c03767d4a1929dd7f714636ca6d4cc71`. Separate clean installations from the GitHub URL on Windows with Node 22.23.4 and 24.11.1 matched all 68 files. Each ran the clock example, 56 user management checks and 12 independent simulator comparisons. No hardware operation was performed.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
