@@ -1,5 +1,5 @@
 import type { Target } from './enrollment.js';
-import { planUser, type Directory } from './identity.js';
+import { unambiguousEnrollment, type Directory } from './identity.js';
 
 // Restricted to the F19 community result layout in E028. No template data.
 type Observation =
@@ -28,7 +28,7 @@ export function assessEnrollment(
   if (bytes.length !== 14 || target.slot < 0 || target.slot > 9 || bytes[13] !== target.slot) return unknown;
 
   // Conservative lab profile. Do not truncate IDs, accept suffixes after NUL or guess encodings.
-  if (planUser(directory, target) !== 'existing' || !/^[0-9]{1,9}$/.test(target.userId)) return unknown;
+  if (!unambiguousEnrollment(directory, target)) return unknown;
   for (let i = 0; i < 9; i++) {
     const expected = i < target.userId.length ? target.userId.charCodeAt(i) : 0;
     if (bytes[i + 4] !== expected) return unknown;

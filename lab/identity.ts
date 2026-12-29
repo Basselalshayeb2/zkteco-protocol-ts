@@ -32,3 +32,18 @@ export function planUser(directory: Directory, target: Identity): UserPlan {
   }
   return found ? 'existing' : 'vacant';
 }
+
+export function validEnrollmentIdentity(target: Identity): boolean {
+  return validIdentity(target) && /^[0-9]{1,9}$/.test(target.userId);
+}
+
+/** Keep exact identity matching separate from ambiguity caused by PIN conversion.
+ * A normalized string may exclude a target. It must never select one.
+ */
+export function unambiguousEnrollment(directory: Directory, target: Identity): boolean {
+  if (!validEnrollmentIdentity(target) || planUser(directory, target) !== 'existing') return false;
+  const normalized = target.userId.replace(/^0+(?=\d)/, '');
+  return !directory.users.some(row => row.uid !== target.uid && (
+    String(row.uid) === normalized || row.userId.replace(/^0+(?=\d)/, '') === normalized
+  ));
+}

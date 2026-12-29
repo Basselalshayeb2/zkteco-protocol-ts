@@ -1,22 +1,42 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { planUser } from '../lab-dist/identity.js';
+import { planUser, unambiguousEnrollment } from '../lab-dist/identity.js';
 import { assessEnrollment } from '../lab-dist/enrollment-result.js';
 
 const target = { uid: 42, userId: '000007', slot: 2 };
 const other = { uid: 7, userId: '7' };
-const directory = { complete: true, users: [other, target] };
+const directory = { complete: true, users: [target] };
 const success = Buffer.from('0000341230303030303700000002', 'hex');
 function assess(data, identity = target, snapshot = directory) {
   return assessEnrollment(snapshot, identity, { kind: 'result', data });
 }
 
 test('planning distinguishes a free pair from an exact, case-sensitive match', () => {
-  assert.equal(planUser(directory, target), 'existing');
-  assert.equal(planUser(directory, other), 'existing');
-  assert.equal(planUser(directory, { uid: 43, userId: '0007' }), 'vacant');
+  const aliases = { complete: true, users: [other, target] };
+  assert.equal(planUser(aliases, target), 'existing');
+  assert.equal(planUser(aliases, other), 'existing');
+  assert.equal(planUser(aliases, { uid: 43, userId: '0007' }), 'vacant');
+  assert.equal(unambiguousEnrollment(aliases, target), false);
+  assert.equal(unambiguousEnrollment(aliases, other), false);
+  assert.equal(assess(success, target, aliases).kind, 'unknown');
   assert.equal(planUser({ complete: true, users: [{ uid: 42, userId: 'a' }] },
     { uid: 42, userId: 'A' }), 'conflict');
+});
+
+test('normalization can veto a capture but cannot supply an identity', () => {
+  const unrelated = { uid: 13, userId: '013' };
+  const clean = { complete: true, users: [target, unrelated] };
+  assert.equal(unambiguousEnrollment(clean, target), true);
+  assert.equal(unambiguousEnrollment(clean, unrelated), true);
+  assert.equal(unambiguousEnrollment(clean, { uid: 42, userId: '7' }), false);
+  for (let zeros = 0; zeros <= 8; zeros++) {
+    const alias = { uid: 56, userId: '0'.repeat(zeros) + '7' };
+    assert.equal(unambiguousEnrollment({ complete: true, users: [alias, target] }, target), false);
+  }
+  for (const userId of ['0000000007', 'A', '7X', '٧']) {
+    const item = { uid: 42, userId };
+    assert.equal(unambiguousEnrollment({ complete: true, users: [item] }, item), false);
+  }
 });
 
 test('missing evidence, collisions, ID coercion and duplicate rows block planning', () => {

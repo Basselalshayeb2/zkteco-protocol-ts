@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  checksum16, decodeDeviceTime, decodePacket, encodePacket, encodeTcpFrame, readTcpFrame,
+  checksum16, decodeDeviceTime, decodePacket, encodePacket, encodeTcpFrame, readTcpFrame, replaceUserName72,
 } from 'zkteco-protocol-ts/core';
 import { PacketReader } from '../dist/session/packet-reader.js';
 import { peerPacket } from './fixtures/peer-packet.js';
@@ -16,6 +16,28 @@ function generator(seed) {
     return (state >>> 0) % limit;
   };
 }
+
+test('seed 0x720039: rename preserves every flag and group byte pair in opaque records', () => {
+  const random = generator(0x720039);
+  const input = Buffer.alloc(80);
+  const name = new Uint8Array(24);
+  for (let pair = 0; pair <= 0xffff; pair++) {
+    for (let i = 0; i < input.length; i++) input[i] = random(256);
+    for (let i = 0; i < name.length; i++) name[i] = 1 + random(255);
+    const start = random(9);
+    const row = input.subarray(start, start + 72);
+    row[2] = pair >>> 8;
+    row[39] = pair & 0xff;
+    const before = Buffer.from(input);
+    const length = pair % 24 + 1;
+    const expected = Buffer.concat([
+      row.subarray(0, 11), name.subarray(0, length), Buffer.alloc(24 - length), row.subarray(35),
+    ]);
+    const result = replaceUserName72(row, name.subarray(0, length));
+    assert.ok(expected.equals(result), 'altered row, pair ' + pair);
+    assert.ok(before.equals(input), 'mutated input, pair ' + pair);
+  }
+});
 
 test('seed 0x5eed1234: 10,000 calendar tuples match independent forward arithmetic', () => {
   const random = generator(0x5eed1234);

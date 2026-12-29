@@ -1,0 +1,7 @@
+# Keep directly packaged text identical across Git checkout settings.
+/LICENSE text eol=lf
+/README.md text eol=lf
+/SECURITY.md text eol=lf
+/docs/API.md text eol=lf
+/examples/loopback.mjs text eol=lf
+/package.json text eol=lf

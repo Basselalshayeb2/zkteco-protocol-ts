@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## [0.2.0-alpha.0](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.2.0-alpha.0) - 2026-12-29
 
-- Added experimental `TcpDevice.createUser()` and `encodeUser72()` for ordinary users. Creation requires explicit opt-in and exclusive use of an isolated peer. The SDK checks capacity and identity conflicts, sends once and verifies readback. Unknown outcomes block further creation on that client.
+- Added read-only `previewUserCreation()` and `previewUserRename()` with an aggregate warning for nonzero user flags. Previews never enable writes. The SDK repeats the checks before dispatch.
+- Added experimental `TcpDevice.createUser()` and `encodeUser72()` for ordinary users. Creation requires explicit opt-in and exclusive use of an isolated peer. The SDK checks capacity and identity conflicts, sends once and verifies readback. Unknown outcomes block both write operations on that client.
+- Added experimental `TcpDevice.renameUser()` and `replaceUserName72()`. Rename requires its own opt-in, an exact current name and two matching directory snapshots. Both operations now verify every row byte for byte after refresh. See [the simulator role change](docs/EVIDENCE.md#e035--name-only-user-updates--2026-12-28).
+- Added the `writes-disabled` session error. Check exhaustive error handlers when upgrading. Hardware support and biometric enrollment remain unverified.
 
 ## [0.1.0-alpha.3](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.1.0-alpha.3) - 2026-12-24
 

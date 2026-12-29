@@ -6,11 +6,12 @@ import { setup } from './simulator-fixture.mjs';
 
 const user = { uid: 4660, userId: '000007', name: 'Demo' };
 const input = { ...user, layout: 'user72' };
+const rename = { ...input, expectedName: user.name, name: 'D' };
 const existing = { uid: 3, userId: '999', name: 'Other' };
 const limits = { timeout: 10000 };
 
 async function start(t, initial = [], config = {}) {
-  const users = new Map(initial.map(row => [row.uid, { ...row, password: '', card: 0, role: 0 }]));
+  const users = new Map(initial.map(row => [row.uid, { password: '', card: 0, role: 0, ...row }]));
   let writes = 0;
   let client;
   t.after(() => client?.close());
@@ -25,9 +26,21 @@ async function start(t, initial = [], config = {}) {
   });
   assert.equal(endpoint.host, '127.0.0.1');
   assert.equal(endpoint.port, engine.tcpPort);
-  client = new TcpDevice({ ...endpoint, allowUserCreation: true });
+  client = new TcpDevice({ ...endpoint, allowUserCreation: true, allowUserRename: true });
   return { client, engine, unhandled, users, get writes() { return writes; } };
 }
+
+test('both previews detect flags without triggering the simulator refresh side effect', limits, async t => {
+  const peer = await start(t, [user, { ...existing, role: 14 }]);
+  const checked = { status: 'checked', hasNonzeroUserFlags: true };
+  const creation = { ...input, uid: 9, userId: '000009' };
+  assert.deepEqual(await peer.client.previewUserCreation(creation), checked);
+  assert.deepEqual(await peer.client.previewUserRename(rename), checked);
+  assert.equal(peer.users.get(existing.uid).role, 14);
+  assert.equal(peer.users.get(user.uid).name, 'Demo');
+  assert.equal(peer.writes, 0);
+  assert.deepEqual(peer.unhandled, []);
+});
 
 test('create an ordinary user in an empty directory, then refuse replay', limits, async t => {
   const peer = await start(t);
@@ -84,6 +97,57 @@ test('a failed refresh after a successful change requires review, while reads re
   peer.engine.clearFaults();
   assert.deepEqual(await peer.client.getUsers({ layout: 'user72' }), [user]);
   assert.deepEqual(await peer.client.createUser({ ...input, uid: 6, userId: '88' }),
+    { status: 'not-started', reason: 'review-required' });
+  assert.deepEqual(await peer.client.renameUser(rename), { status: 'not-started', reason: 'review-required' });
+  assert.equal(peer.writes, 1);
+});
+
+test('rename in a full directory preserves every modeled field and the other user', limits, async t => {
+  const prior = { ...user, role: 0, card: 123456, password: 'Test' };
+  const peer = await start(t, [prior, existing], { userCapacity: 2 });
+  const other = { ...peer.users.get(existing.uid) };
+  assert.deepEqual(await peer.client.renameUser(rename), { status: 'renamed', user: { ...user, name: 'D' } });
+  assert.deepEqual(peer.users.get(user.uid), { ...prior, name: 'D' });
+  assert.deepEqual(peer.users.get(existing.uid), other);
+  assert.deepEqual(await peer.client.getUsers({ layout: 'user72' }), [{ ...user, name: 'D' }, existing]);
+  assert.equal(peer.writes, 1);
+  assert.deepEqual(peer.unhandled, []);
+});
+
+// In this pinned engine refresh shares a handler with clear-admin. Count all
+// store changes to distinguish the submitted row from later peer-side mutations.
+for (const operation of ['create', 'rename']) {
+  test(operation + ' detects refresh clearing a different user role', limits, async t => {
+    const privileged = { ...existing, role: 14, password: '', card: 0 };
+    const peer = await start(t, operation === 'create' ? [privileged] : [privileged, user]);
+    const result = operation === 'create' ? await peer.client.createUser(input) : await peer.client.renameUser(rename);
+    assert.deepEqual(result, { status: 'unknown', stage: 'verify', reason: 'verification-mismatch' });
+    assert.deepEqual(peer.users.get(existing.uid), { ...privileged, role: 0 });
+    assert.equal(peer.users.get(user.uid).name, operation === 'create' ? 'Demo' : 'D');
+    assert.equal(peer.writes, 2);
+    assert.deepEqual(await peer.client.renameUser(rename), { status: 'not-started', reason: 'review-required' });
+  });
+}
+
+test('stale names, aliases, absent users and no-op renames never reach upsert', limits, async t => {
+  const peer = await start(t, [user]);
+  for (const [change, reason] of [
+    [{ expectedName: 'Old' }, 'name-mismatch'], [{ userId: '7' }, 'identity-conflict'],
+    [{ uid: 3, userId: '999' }, 'not-found'], [{ name: 'Demo' }, 'unchanged'],
+  ]) {
+    assert.deepEqual(await peer.client.renameUser({ ...rename, ...change }), { status: 'not-started', reason });
+  }
+  assert.equal(peer.writes, 0);
+});
+
+test('a rename can persist despite a failed refresh, blocking further writes on this client', limits, async t => {
+  const peer = await start(t, [user]);
+  peer.engine.setFault({ errorOnCommand: 1013 });
+  assert.deepEqual(await peer.client.renameUser(rename),
+    { status: 'unknown', stage: 'refresh', reason: 'device-rejected' });
+  peer.engine.clearFaults();
+  assert.deepEqual(await peer.client.getUsers({ layout: 'user72' }), [{ ...user, name: 'D' }]);
+  assert.deepEqual(await peer.client.createUser({ ...existing, layout: 'user72' }),
     { status: 'not-started', reason: 'review-required' });
   assert.equal(peer.writes, 1);
 });

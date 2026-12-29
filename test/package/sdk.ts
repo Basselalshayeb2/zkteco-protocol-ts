@@ -1,7 +1,8 @@
 import {
   AttendanceStream, AttendanceWatch, TcpDevice, InvalidDeviceTimeError, SessionError,
   type AttendanceUpdate, type WatchAttendanceOptions,
-  type CreateUserOptions, type CreateUserResult,
+  type CreateUserOptions, type CreateUserPreview, type CreateUserResult,
+  type RenameUserOptions, type RenameUserPreview, type RenameUserResult,
   type AttendanceEvent, type DeviceTime, type DeviceUser, type AttendanceRecord, type DeviceCapacity,
 } from 'zkteco-protocol-ts';
 
@@ -9,8 +10,27 @@ import {
 async function create(port: number, input: CreateUserOptions) {
   const client = new TcpDevice({ host: '127.0.0.1', port, allowUserCreation: true });
   try {
+    const preview: CreateUserPreview = await client.previewUserCreation(input);
+    if (preview.status === 'not-started') return preview.reason;
+    if (preview.hasNonzeroUserFlags) return;
     const result: CreateUserResult = await client.createUser(input);
     if (result.status === 'created') return result.user.userId;
+    if (result.status === 'unknown') return result.stage;
+    if (result.status === 'not-started') return result.reason;
+    return result.status;
+  } finally {
+    await client.close();
+  }
+}
+
+async function rename(port: number, input: RenameUserOptions) {
+  const client = new TcpDevice({ host: '127.0.0.1', port, allowUserRename: true });
+  try {
+    const preview: RenameUserPreview = await client.previewUserRename(input);
+    if (preview.status === 'not-started') return preview.reason;
+    if (preview.hasNonzeroUserFlags) return;
+    const result: RenameUserResult = await client.renameUser(input);
+    if (result.status === 'renamed') return result.user.name;
     if (result.status === 'unknown') return result.stage;
     if (result.status === 'not-started') return result.reason;
     return result.status;

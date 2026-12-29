@@ -32,6 +32,7 @@ export async function readClock(port, signal) {
 | `timeoutMs` | 5000 | Integer from 1 through 2147483647. Includes setup and protocol exchanges |
 | `retryOnTimeout` | true | Reserve the second half of the clock budget for a single fresh-session read retry |
 | `allowUserCreation` | false | Enable [experimental creation](#create-an-ordinary-user) on an isolated test peer |
+| `allowUserRename` | false | Enable [experimental rename](#rename-an-existing-user) independently of creation |
 | `commKey` | Omitted | Positive integer through 4,294,967,295. Respond only to a CONNECT challenge |
 
 The initial connection must succeed within the first attempt's budget. A timeout while waiting for GET_TIME can trigger the retry. A handshake failure, malformed reply, disconnect or device refusal stops the operation. Set `retryOnTimeout: false` for one attempt with the full budget. Device information, user and attendance reads always use the full budget once.
@@ -99,9 +100,35 @@ Offsets start at zero within one stored row or live payload. The four-byte histo
 
 Bulk reads accept at most 4 MiB including the four-byte prefix and at most 100,000 rows. A buffered transfer requires a successful release before returning rows. An interrupted read can leave remote cleanup uncertain. The SDK has no attendance deletion operation.
 
+## Preview a user change
+
+**Read-only, available in `0.2.0-alpha.0`.** On an authorized disposable test peer, use `previewUserCreation(options: CreateUserOptions): Promise<CreateUserPreview>` or `previewUserRename(options: RenameUserOptions): Promise<RenameUserPreview>` before deciding whether to enable writes. Run `npm run demo:preview-users` from source.
+
+```js
+import { TcpDevice } from 'zkteco-protocol-ts';
+
+export async function inspectRename(port) {
+  const client = new TcpDevice({ host: '127.0.0.1', port });
+  try {
+    return await client.previewUserRename({
+      layout: 'user72', uid: 4660, userId: '000007', expectedName: 'Demo', name: 'D',
+    });
+  } finally {
+    await client.close();
+  }
+}
+```
+
+Each method uses the same inputs and preflight checks as [creation](#create-an-ordinary-user) or [rename](#rename-an-existing-user), including cancellation and a single operation deadline. Expect one capacity request and up to one or two complete directory reads respectively. Buffered reads may include range and release commands. No user write or refresh is sent.
+
+- `{ status: 'checked', hasNonzeroUserFlags: boolean }` means the observed records passed the checks. The flag is true if any existing row has a nonzero byte at offset 2. This can include disabled or privileged users. Stop and investigate before considering a write. On the pinned simulator, refresh can clear roles. A false flag gives no assurance about access settings or safety.
+- `{ status: 'not-started', reason }` uses the corresponding operation's reasons, including `review-required`. Invalid inputs, malformed records and transport errors reject the promise.
+
+A preview keeps both write permissions unchanged. It reserves no identity. A later write always checks the directory again. Reads still transfer sensitive records over unencrypted TCP.
+
 ## Create an ordinary user
 
-**Unreleased, experimental.** Use only with a disposable test peer under exclusive control. The published `0.1.0-alpha.3` package does not include this method. Command 8 can overwrite data if another writer races the directory check. A client cannot lock the device or other SDK instances. Never enable this operation on a production terminal.
+**Experimental in `0.2.0-alpha.0`.** Use only with a disposable test peer under exclusive control. The published `0.1.0-alpha.3` package does not include this method. Command 8 can overwrite data if another writer races the directory check. A client cannot lock the device or other SDK instances. Never enable this operation on a production terminal.
 
 ```js
 // Use inside the loopback example with its temporary peer and TcpDevice import.
@@ -121,16 +148,51 @@ Run `npm run demo:create-user` from the source checkout for a self-contained exa
 
 `createUser(options: CreateUserOptions): Promise<CreateUserResult>` accepts an optional `signal`. Set `layout` to `'user72'`, `uid` to an integer from 1 through 65535, `userId` to a string of one to nine decimal ASCII digits and `name` to 1–24 printable ASCII characters with at least one non-space character. The SDK preserves leading zeros but treats `7` and `000007` as a collision. There is no automatic ID allocation, truncation, privileged role, password, card, update, deletion or enrollment option.
 
+Creation initializes offsets 39–47 to zero. The [F19 layout](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/sections/data-user.md#L99-L112) associates these bytes with group and time-zone settings. The vendor SDK documents group 1 as its default. Neither value establishes safe access permissions. This method offers no access configuration or verification. A peer can change unrelated roles on refresh even when the SDK sends an ordinary record.
+
 One deadline covers connection, capacity, a full directory read, the write, refresh and a second directory read. No retry or terminal disable command is sent. Existing rows must have unique positive UIDs and unambiguous decimal IDs within the same width. Ordinary reads retain their broader ID support.
 
 | Result | Meaning and response |
 | --- | --- |
-| `created` | `user` contains the confirmed identity and name. The new row matched all 72 bytes, the count grew by one and all earlier UID and ID pairs remained. Durability after a restart is unverified. |
+| `created` | `user` contains the confirmed identity and name. The new row matched all 72 bytes, the count grew by one and every prior row matched byte for byte. Durability after a restart is unverified. |
 | `not-started` | No user write was sent. Inspect `reason` for `already-exists`, `identity-conflict`, `capacity-full`, `inconsistent-directory`, `dataset-limit` or `review-required`. An existing identity with a different name is still an existing identity. |
 | `rejected` | The peer explicitly refused the write with an empty error acknowledgement. Investigate before proceeding. |
 | `unknown` | A change may have happened. Inspect `stage` (`write`, `refresh`, `verify`) and `reason` (session code, `invalid-directory`, `verification-mismatch` or `unexpected-error`). Stop writes and reconcile privately using a fresh read. |
 
-Invalid options, malformed preflight records and session failures before dispatch reject the promise. Cancellation after dispatch may leave an installed user and returns `unknown` when completion cannot be verified. An unknown outcome retires the connection and blocks further creation on this instance. Reads remain available unless the client was closed. Persist unresolved outcomes outside the client across restarts. Never automatically replay the operation or delete a user to compensate.
+Invalid options, malformed preflight records and session failures before dispatch reject the promise. Cancellation after dispatch may leave an installed user and returns `unknown` when completion cannot be verified. An unknown outcome retires the connection and blocks both creation and rename on this instance. Reads remain available unless the client was closed. Persist unresolved outcomes outside the client across restarts. Never automatically replay the operation or delete a user to compensate.
+
+## Rename an existing user
+
+**Experimental in `0.2.0-alpha.0`.** Enable only on a disposable peer under exclusive control. A rename sends the entire existing row over unencrypted TCP, including any credential fields. Keep packets and directory snapshots out of logs. Run `npm run demo:rename-user` in the source checkout for a synthetic example.
+
+```js
+import { TcpDevice } from 'zkteco-protocol-ts';
+
+// The local peer already contains this synthetic user.
+export async function renameDemo(port) {
+  const client = new TcpDevice({ host: '127.0.0.1', port, allowUserRename: true });
+  try {
+    return await client.renameUser({
+      layout: 'user72', uid: 4660, userId: '000007', expectedName: 'Demo', name: 'D',
+    });
+  } finally {
+    await client.close();
+  }
+}
+```
+
+`renameUser(options: RenameUserOptions): Promise<RenameUserResult>` accepts the same UID, external ID, new name, layout and optional signal as [creation](#create-an-ordinary-user). Supply the exact current `expectedName` as 0–24 printable ASCII characters. Spaces and leading zeros in IDs are significant. The complete old name field must match, including zero padding. The new name must contain a non-space character. Other fields cannot be set.
+
+One deadline covers connection, capacity, two complete directory reads, a single write, refresh and final readback. A full directory is acceptable. The first two snapshots must match by UID and every byte, regardless of row order. The SDK replaces only the 24 name bytes. Another writer can still race the final check. The peer may also change unrelated data during refresh.
+
+| Result | Meaning and response |
+| --- | --- |
+| `renamed` | The target matched the expected row and every other row matched its original bytes. `user` contains only `uid`, `userId` and `name`. Persistence and access rights remain unverified. |
+| `not-started` | No write was sent. Check `reason` for `not-found`, `identity-conflict`, `inconsistent-directory`, `name-mismatch`, `unchanged`, `directory-changed` or `review-required`. Read again and review the selection before making another decision. |
+| `rejected` | The peer explicitly refused command 8. |
+| `unknown` | The same stages and reasons as creation apply. Even an unrelated row change during verification triggers this outcome. Stop both writes and reconcile privately. A new client cannot remember the block. |
+
+Invalid options, malformed preflight records and session failures before dispatch reject the promise. After dispatch, cancellation can leave the change installed. Neither operation retries automatically. A fresh public user read omits credentials and roles, so it cannot resolve all possible mismatches.
 
 ## Listen for events
 
@@ -198,7 +260,7 @@ Only one pull can wait at a time. Use `close()` or break out of the loop to stop
 
 | Session codes | Interpretation |
 | --- | --- |
-| `writes-disabled` | Creation was called without explicit opt-in |
+| `writes-disabled` | The requested write lacks its own explicit opt-in |
 | `busy`, `closed`, `cancelled` | Overlap, terminal close or caller cancellation |
 | `network`, `timeout`, `disconnected`, `truncated` | Network failure, budget expiry, EOF or incomplete frame at EOF |
 | `auth-required`, `auth-rejected` | Unanswered challenge or rejected authorization. Check the configured key and peer compatibility before retrying |
@@ -218,6 +280,7 @@ Import from `zkteco-protocol-ts/core`. Inputs are Uint8Array views, including No
 | `encodePacket(packet, profile?)`, `decodePacket(bytes, profile?)` | Packet fields are `code`, `sessionId`, `replyId` and `data`. Decoding yields `valid` or `invalid`. Correlate IDs separately |
 | `encodeTcpFrame(bytes, profile?)`, `readTcpFrame(bytes, profile?)` | Wrap an inner packet or read one envelope. On `incomplete` retain the prefix. On `complete` advance by `consumed`. Stop on `invalid` |
 | `decodeUsers(bytes, layout)`, `decodeAttendance(bytes, layout)` | Expect the full length-prefixed dataset. Users expose copied `nameBytes`. Attendance includes raw calendar fields |
+| `replaceUserName72(row, nameBytes)` | Copy an unprefixed 72-byte row, clear offsets 11–34 and insert 1–24 nonzero bytes. The input and result can contain credentials. The caller handles encoding and identity checks |
 | `encodeUser72({ uid, userId, nameBytes })` | One unprefixed 72-byte ordinary row with zeroed credentials. Same ID limits as creation. Supply 1–24 nonzero name bytes. Text encoding belongs to the caller |
 | `decodeAttendanceEvent(bytes, layout)` | Expect the payload of one event, without packet headers or a length prefix |
 | `decodeDeviceCapacity(bytes)` | Decode an 80- or 92-byte capacity payload, excluding packet headers |

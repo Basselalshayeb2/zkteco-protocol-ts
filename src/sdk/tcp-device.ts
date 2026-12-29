@@ -9,7 +9,13 @@ import { readCapacity, readDeviceText, type TextField } from '../session/device-
 import { SessionError } from '../session/errors.js';
 import { TcpChannel } from '../session/tcp-channel.js';
 import { TimeReadAttempt } from '../session/time-read-attempt.js';
-import { createUserOnce, prepareCreation, type CreateUserOptions, type CreateUserResult } from './create-user.js';
+import {
+  createUserOnce, planCreation, prepareCreation, type CreateUserOptions, type CreateUserPreview, type CreateUserResult,
+} from './create-user.js';
+import {
+  planRename, prepareRename, renameUserOnce, type RenameUserOptions, type RenameUserPreview, type RenameUserResult,
+} from './rename-user.js';
+import { summarizePlan } from './user-write.js';
 import { validateDeviceTime } from './device-time.js';
 import { parseDeviceText } from './device-info.js';
 import { parseUsers, parseAttendance, type DeviceUser } from './records.js';
@@ -22,24 +28,29 @@ export interface TcpDeviceOptions extends Endpoint {
   retryOnTimeout?: boolean;
   /** Experimental. Enable only with exclusive access to an isolated test peer. Defaults to false. */
   allowUserCreation?: boolean;
+  /** Experimental. Independent of creation. Only for an isolated, single-writer peer. */
+  allowUserRename?: boolean;
 }
 
 /** Opens lazily on the first operation. Concurrent calls fail with a busy error. */
 export class TcpDevice {
   private readonly options: Required<Omit<TcpDeviceOptions, 'commKey'>>;
   #commKey: number | undefined;
-  #creationNeedsReview = false;
+  #writeNeedsReview = false;
   private channel: TcpChannel | undefined;
   private connection: Connection | undefined;
   private busy = false;
   private closing?: Promise<void>;
 
-  constructor({ retryOnTimeout = true, allowUserCreation = false, commKey, ...options }: TcpDeviceOptions) {
+  constructor({
+    retryOnTimeout = true, allowUserCreation = false, allowUserRename = false, commKey, ...options
+  }: TcpDeviceOptions) {
     if (typeof retryOnTimeout !== 'boolean') throw new TypeError('Expected a boolean retryOnTimeout');
     if (typeof allowUserCreation !== 'boolean') throw new TypeError('Expected a boolean allowUserCreation');
+    if (typeof allowUserRename !== 'boolean') throw new TypeError('Expected a boolean allowUserRename');
     checkCommKey(commKey);
     this.#commKey = commKey;
-    this.options = { ...endpoint(options), retryOnTimeout, allowUserCreation };
+    this.options = { ...endpoint(options), retryOnTimeout, allowUserCreation, allowUserRename };
   }
 
   private checkOpen(signal?: AbortSignal): void {
@@ -115,16 +126,49 @@ export class TcpDevice {
     });
   }
 
+  /** Read-only preflight. Does not reserve an identity or enable writes. */
+  async previewUserCreation(options: CreateUserOptions): Promise<CreateUserPreview> {
+    this.checkOpen();
+    if (this.#writeNeedsReview) return { status: 'not-started', reason: 'review-required' };
+    const request = prepareCreation(options);
+    return this.run(request.signal, false, async (session, deadline) =>
+      summarizePlan(await planCreation(session, deadline, request)));
+  }
+
+  /** Read-only preflight. Compares both snapshots without sending a row or refresh. */
+  async previewUserRename(options: RenameUserOptions): Promise<RenameUserPreview> {
+    this.checkOpen();
+    if (this.#writeNeedsReview) return { status: 'not-started', reason: 'review-required' };
+    const request = prepareRename(options);
+    return this.run(request.signal, false, async (session, deadline) =>
+      summarizePlan(await planRename(session, deadline, request)));
+  }
+
   /** Experimental single-writer creation. An unknown outcome blocks further writes on this client. */
   async createUser(options: CreateUserOptions): Promise<CreateUserResult> {
     this.checkOpen();
     if (!this.options.allowUserCreation) throw new SessionError('writes-disabled');
-    if (this.#creationNeedsReview) return { status: 'not-started', reason: 'review-required' };
+    if (this.#writeNeedsReview) return { status: 'not-started', reason: 'review-required' };
     const request = prepareCreation(options);
-    return this.run(request.signal, false, async (session, deadline) => {
-      const result = await createUserOnce(session, deadline, request);
+    return this.runUserWrite(request.signal, (session, deadline) => createUserOnce(session, deadline, request));
+  }
+
+  /** Change only the name on an existing, exactly identified user. Never create on a miss. */
+  async renameUser(options: RenameUserOptions): Promise<RenameUserResult> {
+    this.checkOpen();
+    if (!this.options.allowUserRename) throw new SessionError('writes-disabled');
+    if (this.#writeNeedsReview) return { status: 'not-started', reason: 'review-required' };
+    const request = prepareRename(options);
+    return this.runUserWrite(request.signal, (session, deadline) => renameUserOnce(session, deadline, request));
+  }
+
+  private runUserWrite<T extends CreateUserResult | RenameUserResult>(
+    signal: AbortSignal | undefined, operation: (session: Connection, deadline: number) => Promise<T>,
+  ): Promise<T> {
+    return this.run(signal, false, async (session, deadline) => {
+      const result = await operation(session, deadline);
       if (result.status === 'unknown') {
-        this.#creationNeedsReview = true;
+        this.#writeNeedsReview = true;
         await this.discard();
       }
       return result;

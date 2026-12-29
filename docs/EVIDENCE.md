@@ -347,6 +347,108 @@ Compared npm sources statically from integrity-checked archives. [zklib-ts 1.0.8
 
 All 31 [loopback checks](../test/writes/create-user.test.js) passed, including a lost reply, cancellation before and after dispatch, conflicting identifiers and changed privilege bytes at readback. See [reproduction steps](SIMULATORS.md#separate-user-creation-checks) and [0024](decisions/0024-user-creation.md). F18 field widths, ID normalization, refresh timing, concurrent writers, persistence and input availability remain unverified.
 
+## E034 | Vendor SDK interface | 2026-12-24
+
+**Source and method** — [ZKTeco Standalone SDK](https://github.com/ZKTeco/Standalone-SDK/tree/5d490fea35a9f8548feb7c739a10e86bc8ce8944), 32-bit version 6.2.4.11, `sdk/zkemkeeper.dll`, SHA-256 `134d58586597746c788c37997d0ff64056bfac97e6cc73ca29a5a004eccd47b5`. Examined the public declarations for a name-only operation and enrollment identifiers. Read the PE resource directory, extracted TYPELIB 1 (language 0x0409) as data and enumerated the standalone type library with registration disabled. No vendor code ran. Numbers below are COM dispatch IDs within each interface. They do not identify TCP commands.
+
+| Interface | Observed declaration | Implication for our tests |
+| --- | --- | --- |
+| IZKEM 41–42, 147, 151 | `SetUserInfo` and `GetUserInfo` use a numeric enrollment number. The corresponding `SSR_` methods use a string. Both setters take name, password, privilege and enabled state. | Keep leading zeros. Test a rename against a synthetic row with nondefault fields, including bytes our public user model omits. |
+| IZKEM 101–103 | `GetUserIDByPIN2`, `PINWidth` and `GetPIN2` expose a width and two conversion operations. | Keep testing unrelated internal and external identifiers. These declarations alone cannot map each identifier to a field in a 72-byte row. |
+| IZKEM 88, 203 | `StartEnroll` accepts a numeric user ID and finger index. `StartEnrollEx` accepts a string user ID, finger index and integer flag. Both return a Boolean. | The flag's meaning is unresolved. The [simulator behavior](#e028--identity-and-capture-comparisons--2026-12-24) cannot establish its meaning here. |
+| _IZKEMEvents 3, 18 | `OnEnrollFinger` and `OnEnrollFingerEx` report numeric and string enrollment numbers respectively, plus finger index, action result and template length. | Test initiation and completion separately. A matching report still leaves persistence to verify. |
+
+**Limits** — No dedicated rename method was found in this interface. The generic `SSR_SetDeviceData` (IZKEM 254) accepts a table name, data and options. Its signature does not establish support for partial updates. Keep the [creation encoder](../src/protocol/user-write.ts) separate from any rename experiment. This inspection establishes neither the packet sequence nor which methods a particular F18 firmware supports.
+
+## E035 | Name-only user updates | 2026-12-28
+
+**Question** — Can a client change the name in the 72-byte profile from [E033](#e033--ordinary-user-creation--2026-12-24) while preserving every other byte? [E034](#e034--vendor-sdk-interface--2026-12-24) leaves partial writes unconfirmed. We tested the full-row approach in [0025](decisions/0025-user-rename.md).
+
+**Synthetic observations** — [Core checks](../test/rename-user.test.js) replaced names of lengths 1 through 24 in rows with nonzero surrounding bytes, including values 0, 1 and 7 at offset 39. The original buffer remained intact. The new row changed only within offsets 11 through 34. [Scripted TCP checks](../test/writes/rename-user.test.js) independently compared the outgoing row, allowed reordering and stopped on changes between reads. After dispatch, a one-byte difference even in an unrelated row returned `unknown` and blocked both writes.
+
+**Independent comparison** — The [pinned codec](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/protocol/records.ts#L47-L66) models role, password and card but omits some opaque bytes. A rename in a full directory preserved a synthetic password, card and second ordinary record. With a nonzero role, the first run instead returned a verification mismatch. The [refresh handler](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L783-L798) shares the clear-admin implementation and sets positive roles to zero.
+
+With a different user holding role 14, the test store recorded two updates for one command 8 followed by refresh. The requested change was present and the other role became zero. The earlier creation check incorrectly returned `created` because both existing identifiers survived. After requiring all prior row bytes to match, creation and rename each returned `unknown` at `verify` with `verification-mismatch`. All 11 [simulator checks](../scripts/test-simulator-users.mjs) passed on Node 22 and 24. See [reproduction steps](SIMULATORS.md#separate-user-rename-checks).
+
+**Limits** — The role change is specific to the tested simulator revision. No physical device was contacted. The checks cannot establish firmware normalization, persistence, the meaning of byte 39 or whether refreshed access rights and templates remain intact.
+
+## E036 | Group byte and refresh | 2026-12-28
+
+**Question** — Do the references agree on the group field of a plain 72-byte user row, its default, and the need for refresh?
+
+**Documented** — The [2006 protocol transcription](https://www.scribd.com/document/54798939/Communication-Protocol-Manual-CMD), printed p. 15, lists a one-byte group after a five-byte card field in a shorter structure. Its offsets do not transfer to the wide layout. The [F19 record table](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/sections/data-user.md#L99-L112) places the group at offset 39 and a time-zone selector and three values at 40–47. Its [upload sequence](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/sections/data-user.md#L219-L227) refreshes after the write.
+
+Two vendor SDK manuals describe group 1 when no group is supplied to the setter, and refresh after uploading a user to apply changes immediately. See the [ZK communication SDK manual, revision 6.1](https://ptc2003.hostilla.pl/biofinger.pl/download/ZKTeco/Manuals/zkemsdk_manual_V6.12.pdf), printed pp. 45 and 79, sections 4.1.1.5 and 6.1, and the [Standalone SDK Development Manual, version 2.2 Rev. A.3, 2020-12-16](https://www.scribd.com/document/873502124/ZKTeco-Standalone), sections AccGroup (3.1) and RefreshData. These are indexed third-party copies. The older PDF URL returned 404 when fetched directly. Neither manual establishes the device interpretation of an explicit zero on the wire.
+
+**Reproduced offline** — Run `py -3.10 -B scripts/compare-pyzk-users.py` with the pyzk 0.9 installation identified in [E002](#e002--read-time-in-an-established-session--2026-12-18). The [recorder](../scripts/compare-pyzk-users.py) checks file hashes, invokes unbound methods on synthetic data and creates no device client. Sources are `base.py` lines 768–774, 847–892, 926 and 1107–1115 and `user.py` at line 31, SHA-256 `810af32dd895d520b76bc8c02999645b739621b265c2b5a698663f3267ba824e`.
+
+| pyzk input string | Direct set_user byte 39 | repack73 row byte 39 after removing tag | Both rows at 40–47, hex |
+| --- | --- | --- | --- |
+| Empty | 0 | 1 | `0000000000000000` |
+| `1` | 0 | 1 | `3100000000000000` |
+| `7` | 0 | 1 | `3700000000000000` |
+| `12` | 0 | 1 | `3132000000000000` |
+
+Changing byte 39 independently to 0, 1 or 7 in each synthetic row never changed pyzk's decoded group string. Its wide reader and direct writer agree with one another at the wrong offset for the F19 profile. A round trip through one library therefore cannot validate group membership. The direct write sent 8 then empty 1013. A refused write skipped refresh. Refusal at either stage raised a pyzk error without replay.
+
+**Decision** — Keep the narrow, zero-initialized [E033](#e033--ordinary-user-creation--2026-12-24) vector as an experiment for disposable peers. Assigning group 1 could grant a configured access schedule. Zero has no demonstrated safety advantage. Expose no group setter. Preserve all bytes outside the name during rename. Keep explicit refresh and compare every returned row as in [E035](#e035--name-only-user-updates--2026-12-28). A change caused by refresh can only be detected after it happens. Revisit with separately approved device evidence for the exact layout, normalization and effective access configuration.
+
+## E037 | Enrollment identity and restoration | 2026-12-28
+
+**Question** — Can converting a selected PIN to a number redirect enrollment while the original identity is still present? Can an acknowledged cleanup leave the wrong state?
+
+**Independent simulator** — The [pinned resolver](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L694-L734) first matches text and can then look up a numeric UID. The [additional experiment](../scripts/test-simulator-enrollment.mjs) used fresh instances, retained UID 42 with ID `000007` and marked every slot occupied. Sending the exact ID caused a lookup for UID 42. Sending `7` selected UID 15 when that user had ID `7`. In a directory with no such external ID, the narrowed request selected UID 7 with ID `990`. All four starts were refused. No save took place. All eight simulator experiments passed. This is separate from the missing original identity tested in [E028](#e028--identity-and-capture-comparisons--2026-12-24).
+
+**Synthetic lab** — Two new checks originally returned `confirmed` despite conflicting identities. The [revised policy](decisions/0026-enrollment-verification.md) stopped setup or dispatch when ambiguity was visible in time and required review when ambiguity appeared after dispatch. The [result parser](../lab/enrollment-result.test.js) also refused to correlate a success with an ambiguous selection.
+
+The [coordinator tests](../lab/enrollment.test.js) detected silent subscription failure, acknowledged restoration without a state change, a changed identity, lost final inspection and contradictory slot observations. An unsigned mask with its high bit set survived setup and restoration. The coordinator stayed busy during final inspection. All 42 lab checks passed. The lab uses synthetic metadata. There is no hardware enrollment implementation or proof that a device exposes these observations.
+
+## E038 | Read-only user previews | 2026-12-28
+
+**Question** — Can a caller check a proposed change and see a warning about the role issue in [E035](#e035--name-only-user-updates--2026-12-28) without granting write permission or causing a refresh?
+
+**Scripted comparison** — The [loopback tests](../test/user-preview.test.js) allowed only connection, capacity, direct directory reads and exit. A creation preview read the directory once and rename read it twice. Byte 2 values 0, 1, 14 and 255 yielded the expected aggregate flag. Neither result exposed raw rows, synthetic credentials or identities. On the same read-only client both write attempts still failed locally. A write-enabled client refused changed identity and name evidence after earlier successful previews. The [example](../examples/create-user.mjs) reproduces the read-only path with `npm run demo:preview-users`.
+
+**Independent comparison** — The [pinned simulator](SIMULATORS.md#separate-user-rename-checks) retained a different user's nonzero role across both previews. The test store saw no changes. All 12 [user comparisons](../scripts/test-simulator-users.mjs) passed. This covers one in-memory peer. A false warning flag means only that every observed row had byte 2 equal to zero. See [0027](decisions/0027-user-previews.md) for the disclosure boundary and remaining risks.
+
+## E039 | User management package rehearsal | 2026-12-28
+
+**Scope** — Local, private `0.2.0-alpha.0` candidate, Windows x64, Node 22.23.4 and 24.11.1, npm 10.9.9. Builds in separate clean source directories used the locked development dependencies with scripts disabled. The two 38,392-byte archives had identical SHA-256 `7449510e6714c1a15d9a1e902c7330c8f6d81830f716e44375112dc56491e236`. The [package check](../scripts/check-package.mjs) verified the 68 permitted files, both TypeScript consumers and the clock demo. Both installed packages matched their source files byte for byte. There were no removals from the 58-file alpha.3 archive. The ten added files are five JavaScript modules and their declarations.
+
+**Checkout sensitivity** — Initially, a fresh checkout with `core.autocrlf=true` produced a different digest. Comparing tar entries showed only CRLF differences in six directly shipped text files. [Git attributes](../.gitattributes) now request LF for those files. Packing two fresh checkout trees on the same host with conversion enabled and disabled reproduced the digest above. Cross-platform or cross-npm reproducibility remains untested.
+
+**Read and write checks** — [Both write suites](SIMULATORS.md#separate-user-rename-checks), preview checks and codecs passed 56 tests against the installed package on each runtime. [Buffered rename tests](../test/writes/rename-user.test.js) injected a refusal to release the peer buffer during each of three directory reads. Either preflight failure rejected before dispatch and allowed a fresh attempt. A failed release at verification returned `unknown` and prevented replay even after the expected bytes arrived.
+
+A first full installation rehearsal copied the installed modules to a second path. Two class identity checks correctly failed as the test process loaded separate copies of the error constructors. Pointing the internal test imports to the same installed directory through a local directory junction preserved the assertions. Both runtimes then passed all 245 library and write tests including the [seeded 65,536-pair preservation check](../test/properties.test.js). That test covers byte preservation, not validity of the field values. The separate lab passed 42 checks. The independent simulator passed 14 general, 12 user and 8 enrollment checks. The UDP lab passed 10 checks. The [bulk test](../scripts/stress-reads.mjs) read 100,000 attendance records and 58,254 users across 127 ranges, and both [recovery stress tests](../scripts/stress-recovery.mjs) passed on each installed build.
+
+**Compatibility** — The two consumer fixtures and all 188 library tests from [alpha.3](https://github.com/Basselalshayeb2/zkteco-protocol-ts/tree/ad0c51cb25c0f8ee69c2db61d1c902850e9c4e55/test) compiled or ran against the candidate on each runtime. Code exhaustively matching session errors must account for the new `writes-disabled` case. These checks cover known consumers only. No live terminal, cloud workflow, publish or migration was part of this rehearsal.
+
+## E040 | Sustained user writes and attendance | 2026-12-29
+
+**Method** — On Windows x64, run the [user stress script](../scripts/stress-users.mjs) on loopback with garbage collection exposed. Use `npm run stress:users -- 17666 200` for direct renames and `npm run stress:users -- 16602 250 --preview` to preview each rename. Each run uses one connection and changes the synthetic directory between operations. The two-row directory uses direct replies. The 911-row case splits the selected name between two transfer ranges. A 58,254-row directory exercises the maximum whole row count within 4 MiB.
+
+The Node 22 process started before the preview refactor. The Node 24 process included the refactor and both the preview and write paths. These were overlapping source runs. The separate installed-package checks in [E039](#e039--user-management-package-rehearsal--2026-12-28) cover the final archive.
+
+| Observation | Node 22.23.4 | Node 24.11.1 |
+| --- | ---: | ---: |
+| Duration | 4 h 54 min 26 s | 4 h 36 min 42 s |
+| Successful renames | 82,299 | 61,472 |
+| Read-only previews | 0 | 61,472 |
+| Stale-name requests refused | 1,646 | 1,230 |
+| Write commands and matching refreshes, each | 82,299 | 61,472 |
+| Commands after connection, including exit | 686,243 | 792,556 |
+| Reply counter rollovers | 10 | 12 |
+| Ranges / releases | 127,385 / 61,771 | 159,935 / 76,912 |
+| Maximum-size directory reads | 61 | 97 |
+| Highest sampled heap after GC | 5.49 MiB | 5.49 MiB |
+| Highest sampled resident memory | 144.36 MiB | 258.45 MiB |
+
+**Checks** — All 296 and 278 counter samples balanced. Each rename used six commands, each preview three and each stale attempt two, plus the range and release commands for buffered reads and a final exit. Each buffered read took two ranges or 65 at maximum size. No abort listener remained on the shared signal after any complete iteration. Memory figures include the in-process peer. Samples taken roughly once per minute can miss transient peaks. Different operation mixes and delays preclude a runtime speed comparison.
+
+**Attendance** — On Node 24.11.1 the [attendance stress script](../scripts/stress-events.mjs) ran against the installed candidate for 7,200 seconds with 250 ms between eight-event batches. All 229,096 synthetic events were delivered in order and acknowledged over eight deliberately opened connections. The longest observed batch took 41 ms. Zero peer sockets and zero abort listeners remained after shutdown.
+
+**Limits** — The peers are synthetic and use local TCP. No physical device, real user records or biometric data were involved. These results establish neither firmware behavior nor durability, exclusive access or recovery of events during a real outage.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
@@ -357,9 +459,11 @@ The [first clock check](CLOCK-CHECK.md) remains pending explicit device and oper
 | F18 | Unknown | Unverified | Read device information | Pending | E024 is offline only |
 | F18 | Unknown | Unverified | Connection authentication | Pending | E025 is offline only |
 | F18 | Unknown | Unverified | Read users and attendance | Pending | E012 is synthetic only |
-| F18 | Unknown | Unverified | Live attendance | Pending | E013, E020, E022 and E027 are offline only |
+| F18 | Unknown | Unverified | Live attendance | Pending | E013, E020, E022, E027 and E040 are offline only |
+| F18 | Unknown | Unverified | Preview user changes | Pending | E038 is offline only |
 | F18 | Unknown | Unverified | Create ordinary user | Pending separate approval | E033 is offline only |
-| F18 | Unknown | Unverified | Enrollment and voice | No hardware implementation | E014 and E028 are offline only |
+| F18 | Unknown | Unverified | Rename existing user | Pending separate approval | E035 and E040 are offline only |
+| F18 | Unknown | Unverified | Enrollment and voice | No hardware implementation | E014, E028 and E037 are offline only |
 
 ## Adding evidence
 

@@ -6,9 +6,13 @@ Work in small increments. End each milestone with a reproducible result and a sh
 
 **[0.1.0-alpha.3 published](RELEASE.md) — connection recovery, [offline checks complete](EVIDENCE.md#e031--short-tcp-writes--2026-12-24).** Later versions are planning targets. Each release needs a separate review and publication decision.
 
-### 0.2.0-alpha.0 user management in progress
+### 0.2.0-alpha.0 user management | offline checks complete
 
-The first [creation operation](API.md#create-an-ordinary-user) is implemented locally for isolated peers. [Decision 0024](decisions/0024-user-creation.md) explains the single-writer assumption. [E033](EVIDENCE.md#e033--ordinary-user-creation--2026-12-24) records the comparison and failure cases. Next, test whether a name change can preserve all other record bytes. Keep deletion and enrollment separate. Physical writes require a designated disposable target and operation approval.
+The [creation operation](API.md#create-an-ordinary-user) is limited to disposable test peers. [Decision 0024](decisions/0024-user-creation.md) explains the single-writer assumption. [E033](EVIDENCE.md#e033--ordinary-user-creation--2026-12-24) records the comparison and failure cases. [Rename](API.md#rename-an-existing-user) now preserves unrelated bytes in the outgoing row. Both operations verify the complete directory after refresh. [Decision 0025](decisions/0025-user-rename.md) and [E035](EVIDENCE.md#e035--name-only-user-updates--2026-12-28) explain the simulator role change that prompted stricter verification.
+
+[E036](EVIDENCE.md#e036--group-byte-and-refresh--2026-12-28) records conflicting group defaults. Retain the existing synthetic vector and make no access-rights claim. [E037](EVIDENCE.md#e037--enrollment-identity-and-restoration--2026-12-28) covers PIN normalization and restoration checks in the isolated enrollment lab. [Read-only previews](API.md#preview-a-user-change) share the same checks as creation and rename. [Decision 0027](decisions/0027-user-previews.md) records the warning and limits. Keep deletion and enrollment separate from the public SDK. Physical writes require a designated disposable target and operation approval.
+
+The [local package rehearsal](EVIDENCE.md#e039--user-management-package-rehearsal--2026-12-28) includes installation and previous-release regressions. [Sustained tests](EVIDENCE.md#e040--sustained-user-writes-and-attendance--2026-12-29) passed on synthetic peers. A hardware enrollment API remains outside this preview.
 
 ### 0.1.0-alpha.1 compatibility investigations
 

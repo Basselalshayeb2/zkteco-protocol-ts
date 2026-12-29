@@ -1,5 +1,18 @@
 # Release status and verification
 
+## 0.2.0-alpha.0 user management preview
+
+This preview includes read-only user change previews and separately enabled experimental creation and rename. The earlier `0.1.0-alpha.3` remains available for read-only consumers. Enrollment remains a separate simulation. No F18 operation has been verified.
+
+1. Run `npm run verify` and `npm run demo:preview-users`. Review the [user API](API.md#preview-a-user-change) and the [refresh side effect](EVIDENCE.md#e035--name-only-user-updates--2026-12-28).
+2. Opt into the synthetic writes with `npm run verify:users`. This builds the package, installs a temporary archive, checks the public SDK and core against both suites, then runs the creation and rename examples. Every peer is local and disposable.
+3. For the independent comparison, follow the [simulator instructions](SIMULATORS.md#separate-user-creation-checks). Keep access group assumptions, data retention and differences from pyzk in the release review.
+4. After the workflow is on GitHub's default branch, a [manual run](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow) can enable `include_user_writes` across the Node 22 and 24 matrix. Push and pull request runs omit that step. The workflow never accepts a device endpoint.
+
+[E039](EVIDENCE.md#e039--user-management-package-rehearsal--2026-12-28) records the local digest and backwards compatibility tests. [E040](EVIDENCE.md#e040--sustained-user-writes-and-attendance--2026-12-29) records the long-running checks and their limits. Applications matching all possible session errors should handle `writes-disabled`. The source manifest retains `private: true`. A release copy is verified separately with that field removed.
+
+None of these checks publish a package, change a tag or establish terminal support. Review the final tarball, source history, scope of experimental writes and distribution tag before authorizing a release.
+
 ## 0.1.0-alpha.3
 
 Install the [npm release](https://www.npmjs.com/package/zkteco-protocol-ts/v/0.1.0-alpha.3) with `npm install zkteco-protocol-ts@0.1.0-alpha.3`. At publication `alpha` selected this version and `latest` remained on `0.1.0-alpha.0`.

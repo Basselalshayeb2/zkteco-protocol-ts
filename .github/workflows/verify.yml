@@ -3,6 +3,12 @@ name: Verify SDK
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      include_user_writes:
+        description: Run synthetic creation and rename checks on loopback
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,4 +35,8 @@ jobs:
       - run: npm run demo:attendance
       - run: npm run demo:info
       - run: npm run demo:recovery
+      - run: npm run demo:preview-users
       - run: npm run test:udp
+      - name: Verify experimental user writes on loopback
+        if: github.event_name == 'workflow_dispatch' && inputs.include_user_writes
+        run: npm run verify:users

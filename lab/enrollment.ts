@@ -1,5 +1,5 @@
 // Offline design exercise. The lab has no socket, SDK import or template bytes.
-import { planUser, validIdentity, type Directory } from './identity.js';
+import { unambiguousEnrollment, validEnrollmentIdentity, type Directory } from './identity.js';
 
 export interface Target {
   uid: number;
@@ -24,7 +24,9 @@ export type Completion =
 /** Every operation in the simulation must settle, including cleanup operations. */
 export interface EnrollmentPeer {
   inspect(target: Target): Promise<Snapshot>;
-  observeEnrollment(previousMask: number): Promise<void>;
+  /** Bits required by this simulated peer. No firmware mask is implied. */
+  readonly enrollmentMask: number;
+  observeEnrollment(mask: number): Promise<void>;
   pauseVerification(): Promise<void>;
   begin(target: Target): Promise<'accepted' | 'rejected'>;
   completion(): Promise<Completion>;
@@ -41,19 +43,50 @@ type Outcome =
   | { status: 'unknown'; reason: string };
 
 export type CleanupStep = 'cancel-capture' | 'restore-verification' | 'restore-mask';
+type VerificationFailure = 'unobserved' | 'mode' | 'event-mask' | 'identity' | 'slot';
+
 export interface EnrollmentReport {
+  /** Primary observation before cleanup. Always check requiresReview as well. */
   outcome: Outcome;
   cleanupFailures: CleanupStep[];
+  verificationFailures: VerificationFailure[];
   requiresReview: boolean;
 }
 
 function blocked(reason: string): EnrollmentReport {
-  return { outcome: { status: 'not-started', reason }, cleanupFailures: [], requiresReview: reason === 'review-required' };
+  return {
+    outcome: { status: 'not-started', reason }, cleanupFailures: [], verificationFailures: [],
+    requiresReview: reason === 'review-required',
+  };
 }
 
 function matches(state: Snapshot, target: Target): boolean {
   return state.uid === target.uid && state.userId === target.userId && state.slot === target.slot &&
-    planUser(state.directory, target) === 'existing';
+    unambiguousEnrollment(state.directory, target);
+}
+
+function validMask(value: number): boolean {
+  return Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
+}
+
+async function verifyRestoration(
+  peer: EnrollmentPeer, target: Target, original: Pick<Snapshot, 'mode' | 'eventMask'>, outcome: Outcome,
+): Promise<VerificationFailure[]> {
+  const failures: VerificationFailure[] = [];
+  try {
+    const final = await peer.inspect(target);
+    if (final.mode !== original.mode) failures.push('mode');
+    if (final.eventMask !== original.eventMask) failures.push('event-mask');
+    // Without dispatch there is no slot effect to attribute. An unknown outcome
+    // stays unknown even when a later read happens to show an empty slot.
+    if (outcome.status !== 'not-started' && outcome.status !== 'unknown') {
+      if (!matches(final, target)) failures.push('identity');
+      else if (final.occupied !== (outcome.status === 'confirmed')) failures.push('slot');
+    }
+  } catch {
+    failures.push('unobserved');
+  }
+  return failures;
 }
 
 /** One instance models one terminal. Ambiguous writes quarantine it until external review. */
@@ -67,13 +100,14 @@ export class EnrollmentLab {
     if (this.active) return blocked('busy');
     if (this.review) return blocked('review-required');
     const target = Object.freeze({ uid: input?.uid, userId: input?.userId, slot: input?.slot });
-    if (!validIdentity(target) || !Number.isInteger(target.slot) || target.slot < 0 || target.slot > 9) {
+    if (!validEnrollmentIdentity(target) || !Number.isInteger(target.slot) || target.slot < 0 || target.slot > 9) {
       return blocked('invalid-target');
     }
 
     this.active = true;
     const cleanup: [CleanupStep, () => Promise<void>][] = [];
     const cleanupFailures: CleanupStep[] = [];
+    let original: Pick<Snapshot, 'mode' | 'eventMask'> | undefined;
     let dispatched = false;
     let outcome: Outcome;
     const run = async (): Promise<Outcome> => {
@@ -83,7 +117,8 @@ export class EnrollmentLab {
         return { status: 'not-started', reason: 'identity-mismatch' };
       }
       if (state.occupied !== false) return { status: 'not-started', reason: 'slot-unavailable' };
-      if (!Number.isInteger(state.eventMask) || state.eventMask < 0 || state.eventMask > 0xffffffff) {
+      const required = this.peer.enrollmentMask;
+      if (!validMask(state.eventMask) || !validMask(required) || !required) {
         return { status: 'not-started', reason: 'unknown-mask' };
       }
       if (state.mode !== 'verifying' && state.mode !== 'idle') {
@@ -92,18 +127,21 @@ export class EnrollmentLab {
       if (cancelled()) return { status: 'not-started', reason: 'cancelled' };
 
       // Register compensation first. A lost acknowledgement can hide a state change.
-      const mask = state.eventMask;
+      const { mode, eventMask: mask } = state;
+      original = { mode, eventMask: mask };
+      const requestedMask = (mask | required) >>> 0;
       cleanup.push(['restore-mask', () => this.peer.restoreMask(mask)]);
-      await this.peer.observeEnrollment(mask);
+      await this.peer.observeEnrollment(requestedMask);
       if (cancelled()) return { status: 'not-started', reason: 'cancelled' };
-      if (state.mode === 'verifying') {
+      if (mode === 'verifying') {
         cleanup.push(['restore-verification', () => this.peer.resumeVerification()]);
         await this.peer.pauseVerification();
       }
       if (cancelled()) return { status: 'not-started', reason: 'cancelled' };
       // The directory or slot might have changed while pausing verification.
       const current = await this.peer.inspect(target);
-      if (!matches(current, target) || current.occupied !== false || current.mode !== 'idle') {
+      if (!matches(current, target) || current.occupied !== false
+        || current.mode !== 'idle' || current.eventMask !== requestedMask) {
         return { status: 'not-started', reason: 'preflight-changed' };
       }
       if (cancelled()) return { status: 'not-started', reason: 'cancelled' };
@@ -144,10 +182,11 @@ export class EnrollmentLab {
           cleanupFailures.push(step);
         }
       }
-      this.active = false;
     }
-    this.review = outcome.status === 'unknown' || cleanupFailures.length !== 0;
-    return { outcome, cleanupFailures, requiresReview: this.review };
+    const verificationFailures = original ? await verifyRestoration(this.peer, target, original, outcome) : [];
+    this.review = outcome.status === 'unknown' || cleanupFailures.length !== 0 || verificationFailures.length !== 0;
+    this.active = false;
+    return { outcome, cleanupFailures, verificationFailures, requiresReview: this.review };
   }
 }
 

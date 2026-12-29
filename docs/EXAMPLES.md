@@ -110,9 +110,17 @@ After building, `npm run stress:events -- 10 25` runs a local ten-second listene
 
 Run `npm run demo:recovery` in a source checkout of `0.1.0-alpha.3` or later. The [example](../examples/recovery.mjs) deliberately ends the first connection after one event. The [watch](API.md#recover-live-attendance) reports a gap, opens a second subscription and preserves a duplicate. Only the delivery count and connection notices are printed.
 
+## Preview user changes
+
+Run `npm run demo:preview-users` from this checkout. The [loopback example](../examples/create-user.mjs) seeds a row with nonzero flags and [previews both changes](API.md#preview-a-user-change) on a read-only client. Its peer refuses any write or refresh command. The output contains no identity or raw data.
+
 ## Create a synthetic user
 
 Run `npm run demo:create-user` in this source checkout. The [example](../examples/create-user.mjs) starts a temporary local peer, creates one ordinary user and attempts the same identity with a different name. It prints `created` then `not-started already-exists` and verifies that the peer received one write. It takes no device address. See [outcomes](API.md#create-an-ordinary-user) and the [optional comparison](SIMULATORS.md#separate-user-creation-checks).
+
+## Rename a synthetic user
+
+Run `npm run demo:rename-user`. The [same loopback example](../examples/create-user.mjs) starts with one synthetic row and enables only [rename](API.md#rename-an-existing-user). It prints `renamed` and then `not-started name-mismatch` when a second request supplies the old name. The peer checks the exact row, including a nonzero byte outside the name, and accepts only one write.
 
 ## UDP experiment on loopback
 
@@ -120,4 +128,4 @@ Run `npm run test:udp` to check a synthetic clock session, loss, reordered and d
 
 ## Offline enrollment lab
 
-`npm run test:lab` exercises the [enrollment and voice model](decisions/0014-enrollment-lab.md) using only simulated state. It has no hardware adapter. Its output stays outside the SDK distribution. The [separate peer comparison](SIMULATORS.md#separate-enrollment-experiments) tests identity selection, cancellation and synthetic slot changes.
+`npm run test:lab` exercises the [enrollment and voice model](decisions/0014-enrollment-lab.md) using only simulated state. It has no hardware adapter. Its output stays outside the SDK distribution. The [separate peer comparison](SIMULATORS.md#separate-enrollment-experiments) tests identity selection, cancellation and synthetic slot changes. [Decision 0026](decisions/0026-enrollment-verification.md) explains why exact identifiers and a final check of restored state both matter.

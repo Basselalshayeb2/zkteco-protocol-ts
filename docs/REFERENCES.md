@@ -21,6 +21,14 @@ GitHub file links pin revisions resolved on 2026-12-18. Record a new revision wh
 
 [pyzk license](https://github.com/fananimi/pyzk/blob/1af361a00a662fafa56700e6bc5806afe0199c3c/LICENSE) and [additional license file](https://github.com/fananimi/pyzk/blob/1af361a00a662fafa56700e6bc5806afe0199c3c/LICENSE.txt) belong in the provenance review. Link to sources and write independent code and explanations. Review terms before incorporating third-party material. This project's [MIT license](../LICENSE) covers its own code.
 
+## Group and refresh comparison
+
+[E036](EVIDENCE.md#e036--group-byte-and-refresh--2026-12-28) compares the 2006 structure, the F19 record table and the [Standalone SDK Development Manual 2.2 Rev. A.3](https://www.scribd.com/document/873502124/ZKTeco-Standalone). Use the [optional disconnected Python comparison](../scripts/compare-pyzk-users.py) to distinguish pyzk 0.9's direct and tagged layouts. The comparison is outside the npm package.
+
+## Vendor SDK interface
+
+[ZKTeco Standalone SDK 6.2.4.11](https://github.com/ZKTeco/Standalone-SDK/tree/5d490fea35a9f8548feb7c739a10e86bc8ce8944) contains a 32-bit Windows ActiveX type library. Use [E034](EVIDENCE.md#e034--vendor-sdk-interface--2026-12-24) to compare numeric and text identifiers, user settings and enrollment events. The type declarations describe the application interface. Packet formats and device behavior need separate evidence. No vendor binaries are required by this project.
+
 ## Engineering references
 
 - [Node networking](https://nodejs.org/api/net.html), [datagrams](https://nodejs.org/api/dgram.html), [buffers](https://nodejs.org/api/buffer.html) and [test runner](https://nodejs.org/api/test.html). Check the chosen runtime version when scaffolding.

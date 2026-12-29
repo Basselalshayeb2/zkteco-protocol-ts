@@ -5,7 +5,7 @@ import { TcpDevice } from 'zkteco-protocol-ts';
 import { Attempt } from '../dist/session/attempt.js';
 import { connectAttempt } from '../dist/session/control.js';
 import { TcpChannel } from '../dist/session/tcp-channel.js';
-import { planUser } from '../lab-dist/identity.js';
+import { planUser, unambiguousEnrollment } from '../lab-dist/identity.js';
 import { user72 } from '../test/fixtures/records.js';
 import { setup, user } from './simulator-fixture.mjs';
 
@@ -49,9 +49,9 @@ async function probe(t, { directory = rows, occupied = false, delayMs = 60000, c
   return {
     calls, saved: saved.promise,
     create: () => send(8, user72().subarray(4)),
-    start: flag => {
+    start: (flag, pin = user.userId) => {
       const data = Buffer.alloc(26);
-      data.write('000007');
+      data.write(pin);
       data[24] = 2;
       data[25] = flag;
       return send(61, data);
@@ -83,6 +83,21 @@ test('zero flag refuses a simulated occupied slot without saving', limits, async
   const peer = await probe(t, { occupied: true });
   await assert.rejects(peer.start(0), { code: 'device-rejected' });
   assert.deepEqual(peer.calls, [['lookup', 42, 2]]);
+});
+
+test('narrowing a PIN changes lookup even while the exact entry is present', limits, async t => {
+  // All slots are marked occupied and both requests are refused before scheduling.
+  for (const alternate of [{ uid: 15, userId: '7' }, { uid: 7, userId: '990' }]) {
+    const directory = [user, { ...alternate, name: 'Other' }];
+    const snapshot = { complete: true, users: directory };
+    assert.equal(planUser(snapshot, user), 'existing');
+    assert.equal(unambiguousEnrollment(snapshot, user), false);
+    for (const [pin, uid] of [[user.userId, user.uid], [String(Number(user.userId)), alternate.uid]]) {
+      const peer = await probe(t, { directory, occupied: true });
+      await assert.rejects(peer.start(0, pin), { code: 'device-rejected' });
+      assert.deepEqual(peer.calls, [['lookup', uid, 2]]);
+    }
+  }
 });
 
 test('a full simulated directory rejects a new UID without a partial update', limits, async t => {

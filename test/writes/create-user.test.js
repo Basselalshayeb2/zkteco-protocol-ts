@@ -144,12 +144,14 @@ for (const [description, stage, reason, fault] of [
   });
 }
 
-test('readback must include exactly one matching row and preserve all previous identity pairs', async t => {
+test('readback must include exactly one matching row and preserve all previous rows', async t => {
   const old = other(1, '9');
+  const changed = Buffer.from(old);
+  changed[2] = 14;
   const privileged = Buffer.from(expected);
   privileged[2] = 14;
   for (const after of [[old], [old, privileged], [old, other(user.uid, user.userId)],
-    [old, expected, expected], [other(2, '9'), expected], [expected]]) {
+    [changed, expected], [old, expected, expected], [other(2, '9'), expected], [expected]]) {
     const { client } = await setup(t, { before: [old], after });
     assert.deepEqual(await client.createUser(input), {
       status: 'unknown', stage: 'verify', reason: 'verification-mismatch',

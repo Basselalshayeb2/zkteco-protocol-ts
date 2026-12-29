@@ -8,7 +8,9 @@
 
 **Alpha preview · Node.js 22+ · ESM · Zero runtime dependencies**
 
-Tested with local peers and an independent simulator. Physical terminal compatibility is unverified, including the F18. The published `0.1.0-alpha.3` SDK supports reads and live attendance only. This source checkout adds an unreleased, disabled-by-default [user creation experiment](docs/EXAMPLES.md#create-a-synthetic-user) for isolated peers. Biometric enrollment remains outside the SDK. Version `0.1.0-alpha.2` adds [opt-in communication key support](docs/API.md#communication-key) tested with scripted peers.
+Tested with local peers and an independent simulator. Physical terminal compatibility is unverified, including the F18. Biometric enrollment remains outside the SDK.
+
+**User management in `0.2.0-alpha.0`** includes [read-only previews](docs/API.md#preview-a-user-change) and experimental [creation](docs/API.md#create-an-ordinary-user) and [rename](docs/API.md#rename-an-existing-user). Each write requires a separate opt-in. Use only a disposable test peer with a single writer. A rename retransmits the full user record, including credential fields, over unencrypted TCP. The [pinned simulator](docs/SIMULATORS.md#separate-user-rename-checks) can clear unrelated roles on refresh. Run `npm run demo:preview-users` from source to check a synthetic change without enabling writes.
 
 ## Install the alpha
 
@@ -19,7 +21,7 @@ npm install zkteco-protocol-ts@alpha
 node node_modules/zkteco-protocol-ts/examples/loopback.mjs
 ```
 
-The example starts a temporary local peer and reads March 1, 2000 at 01:02:03. To pin the release with opt-in live recovery, use `npm install zkteco-protocol-ts@0.1.0-alpha.3`. The [GitHub prerelease](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.1.0-alpha.3) also includes the verified tarball and its checksum.
+The example starts a temporary local peer and reads March 1, 2000 at 01:02:03. To stay on the earlier read-only release with live recovery, use `npm install zkteco-protocol-ts@0.1.0-alpha.3`. See the [release notes](docs/RELEASE.md) for verified versions and package checks.
 
 ## Run from source
 
@@ -72,6 +74,7 @@ The protocol reserves 31 slots for every month. The core preserves even February
 | Communication key (alpha.2) | Scripted reads and live setup matched the pyzk-style handshake | Rejected both pyzk and the SDK with the same configured test key |
 | Direct user and attendance reads | Passed | Passed for 72-byte users and 40-byte attendance |
 | Buffered transfers | Passed for the supported format | Different chunk format rejected |
+| User previews, creation and rename (0.2.0-alpha.0) | Synthetic checks passed, including full-row verification | Previews preserved flags. Writes detected unexpected role changes on refresh |
 | Live attendance | Passed including interruption and recovery | Default ACK interrupts the stream after one event. With `eventAck: 'omit'`, the stream delivered 100 events. Live packets omit punch state |
 
 Do not treat transport acknowledgements as proof of durable event storage. A disconnected listener can miss events. A fresh subscription may receive duplicates. Since `0.1.0-alpha.3`, `AttendanceWatch` can reconnect and report gaps. `AttendanceStream` still uses a single connection. Reconciliation remains the caller's responsibility. Read [security guidance](SECURITY.md) before considering device access.

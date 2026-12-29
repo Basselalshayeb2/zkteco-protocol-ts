@@ -24,20 +24,32 @@ The runner compiles the peer's protocol engine in a temporary directory with thi
 
 Run `npm run test:create-user` for the [scripted TCP cases](../test/writes/create-user.test.js). To exercise the same cases and the encoder tests against a fresh installation of the local archive, run `npm run check:package -- --create-user`.
 
-For the independent comparison, first review the checkout above, then run `npm run test:simulator:users -- ../zk-test-peer`. The [six checks](../scripts/test-simulator-users.mjs) supply a disposable in-memory store and exercise only the engine they start on loopback. All three commands run separately from `npm run verify` and take no device endpoint.
+For the independent comparison, first review the checkout above, then run `npm run test:simulator:users -- ../zk-test-peer`. The [combined creation and rename checks](../scripts/test-simulator-users.mjs) supply a disposable in-memory store and exercise only the engine they start on loopback. All three commands run separately from `npm run verify` and take no device endpoint.
 
 | Case | Expected and observed |
 | --- | --- |
 | Empty directory, then same identity with another name | Created once, second attempt refused |
 | Existing row plus maximum name and ID widths | New row read back exactly, original user still visible |
 | Reused UID, ID or numeric alias | No write |
-| Full directory | No write |
+| Full directory | No creation |
 | Command 8 explicitly rejected | No row installed |
-| Refresh rejected after write | Unknown result, row present, further creation blocked |
+| Refresh rejected after write | Unknown result, row present, both writes blocked |
+
+## Separate user rename checks
+
+Use `npm run verify:users` for both write suites and examples. Run `npm run test:rename-user` for the [scripted rename cases](../test/writes/rename-user.test.js). Use `npm run check:package -- --create-user --rename-user` to run both write suites and their core and validation tests against an installed archive.
+
+The same `npm run test:simulator:users -- ../zk-test-peer` command runs 12 checks in total. The read-only previews report nonzero flags without changing the directory. Additional cases include a full directory with synthetic card and password fields, stale names, absent users, conflicting identifiers, unchanged names and refresh failure after rename.
+
+**Simulator-specific side effect.** On this revision, refresh clears positive roles. Two regression cases seed a different user with a nonzero role before creating or renaming an ordinary user. Both operations must report `unknown` at verification because the other row changed. This is a reason to use disposable data even with a simulator. See [E035](EVIDENCE.md#e035--name-only-user-updates--2026-12-28).
+
+## Repeated rename checks
+
+`npm run stress:users -- 10 200` builds the SDK and runs a separate [loopback test](../scripts/stress-users.mjs) for ten seconds with a 200 ms delay between renames. Supply seconds (1–86400) and milliseconds (1–1000). Add `--preview` after the two numbers to run the read-only checks before each rename. It takes no device endpoint. One session alternates direct and buffered reads, exercises a split name at the first range boundary and uses a 58,254-row directory at startup and every 15 minutes. It checks stale-name refusal, command correlation, complete releases, exact outgoing bytes and signal listener cleanup. Samples contain aggregate counters and memory measurements only. [E040](EVIDENCE.md#e040--sustained-user-writes-and-attendance--2026-12-29) gives observed totals, memory samples and the command-count cross-check.
 
 ## Separate enrollment experiments
 
-Only after reviewing the pinned checkout, run `npm run test:simulator:enrollment -- ../zk-test-peer` for the [seven isolated experiments](../scripts/test-simulator-enrollment.mjs). Unlike the regular comparison, these intentionally change synthetic in-memory state. They accept a checkout path only and connect exclusively to the engine they start on loopback. The mock discards generated template contents. No device address or credentials are needed. See [E028](EVIDENCE.md#e028--identity-and-capture-comparisons--2026-12-24) for the risks of numeric ID fallback and overwrite flags.
+Only after reviewing the pinned checkout, run `npm run test:simulator:enrollment -- ../zk-test-peer` for the [eight isolated experiments](../scripts/test-simulator-enrollment.mjs). Unlike the regular comparison, these intentionally change synthetic in-memory state. They accept a checkout path only and connect exclusively to the engine they start on loopback. The mock discards generated template contents. No device address or credentials are needed. See [E028](EVIDENCE.md#e028--identity-and-capture-comparisons--2026-12-24) for the risks of numeric ID fallback and overwrite flags. [E037](EVIDENCE.md#e037--enrollment-identity-and-restoration--2026-12-28) compares exact and numerically narrowed IDs while both users remain present.
 
 ## Interpret the results
 

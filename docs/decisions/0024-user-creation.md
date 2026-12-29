@@ -4,6 +4,8 @@ Accepted for offline experiments, 2026-12-24. See [E033](../EVIDENCE.md#e033--or
 
 Command 8 can replace an existing record. Our public read model deliberately omits credential and privilege fields. Serializing that model over an existing record could erase data. Keep creation separate from any future update, deletion or enrollment operation. Leave creation off by default.
 
+[0025](0025-user-rename.md) strengthens verification of existing users and extends the review block to both write operations.
+
 ## Decision
 
 Require exclusive control of a disposable test peer throughout the operation. Require an explicit internal UID, external decimal ID and 72-byte layout. Allocating the next UID from a count fails with gaps. Deriving it from the external ID loses information. Use the narrow field widths shared by the compared implementations and refuse truncation. Preserve leading zeros on the wire and treat numeric aliases as collisions.
