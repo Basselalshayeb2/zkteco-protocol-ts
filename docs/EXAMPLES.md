@@ -102,6 +102,8 @@ The [live listener](decisions/0013-live-attendance.md) uses its own connection. 
 
 After building, `npm run stress:events -- 10 25` runs a local ten-second listener check with 25 ms between batches. It checks ordering and ACK counts, samples memory and checks cleanup. It accepts no device address.
 
+Add `--during-close` after the two numbers to send a valid in-flight event before each unregistration and EXIT reply. `closingEvents` counts these frames separately. At shutdown, `delivered` must equal `sent`, and `acknowledged` must equal `sent + closingEvents`. The script waits for the peer to finish reading the final acknowledgement. See [shutdown behavior](decisions/0033-live-event-shutdown.md).
+
 `npm run stress:reads` uses one loopback connection for 65,533 clock reads followed by two bulk transfers, another clock read and EXIT. The first range request crosses the reply counter rollover. The peer checks each command, range and checksum.
 
 `npm run stress:recovery` interrupts 600 subscriptions and explicitly reopens each one. The test checks the first event after each interruption, acknowledgements and cleanup. All three stress scripts use the last build.

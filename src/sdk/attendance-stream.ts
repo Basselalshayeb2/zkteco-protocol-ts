@@ -99,9 +99,11 @@ export class AttendanceStream implements AsyncIterableIterator<AttendanceEvent> 
   }
 
   private deliver(bytes: Uint8Array): void {
-    if (this.closing || this.failure) return;
+    // EventReader may acknowledge a successful return even while closing.
+    // Validate in-flight events before discarding them during shutdown.
     const event = decodeAttendanceEvent(bytes, this.layout);
     validateDeviceTime(event.time);
+    if (this.closing || this.failure) return;
     if (this.waiter) {
       this.waiter.resolve({ done: false, value: event });
       this.waiter = undefined;

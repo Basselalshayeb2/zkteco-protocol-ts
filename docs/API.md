@@ -221,9 +221,11 @@ Use a dedicated connection. The endpoint options above apply except `retryOnTime
 
 **Treat live punch direction as unknown until verified for that device and firmware.** The SDK reads two independent bytes, following pyzk. Some peers use both bytes for one little-endian verification value. For example, the tested simulator emits `02 00` for verification 2 with either stored state 0 or 1. In both cases the SDK returns `punch: 0`. Changing the ACK option cannot recover the missing state. Use stored history for direction only after verifying its state codes separately.
 
-Capacity defaults to 64 and accepts 1 through 4096 queued events. An interruption discards the queue and rejects iteration. Clean close discards pending events and requests unregistration and EXIT. Acknowledgement means the client accepted the packet. It says nothing about durable application storage. Preserve duplicates until application-level reconciliation. After an interruption, record a potential gap before explicitly reopening.
+Capacity defaults to 64 and accepts 1 through 4096 queued events. An interruption discards the queue and rejects iteration. Clean close discards pending events and requests unregistration and EXIT. An event already in flight can be validated and acknowledged during close without reaching the application. An acknowledgement gives no assurance of delivery to the consumer or durable storage. Preserve duplicates until application-level reconciliation. After an interruption, record a potential gap before explicitly reopening.
 
 **Live acknowledgements.** Since `0.1.0-alpha.1`, `eventAck` defaults to `'send'`, preserving the behavior of `0.1.0-alpha.0`. Set `eventAck: 'omit'` only for a peer known to reject live event ACKs. A peer requiring them may stop sending or repeat events. Other values reject with `TypeError` before connecting. The option affects only this subscription's per-event writes. Registration, shutdown and unexpected control reply checks remain active. There is no automatic mode switch.
+
+**On the development branch after `0.2.0-alpha.0`**, the SDK checks layout and calendar fields even while waiting for unregistration or EXIT. An invalid event before the pending reply fails close with `unexpected-event` and receives no success acknowledgement. Earlier releases could acknowledge these malformed events during close.
 
 ## Recover live attendance
 

@@ -10,39 +10,51 @@ import { peerPacket } from '../test/fixtures/peer-packet.js';
 
 const seconds = Number(process.argv[2] ?? 10);
 const intervalMs = Number(process.argv[3] ?? 25);
-if (!Number.isInteger(seconds) || seconds < 1 || seconds > 86400 ||
+const duringClose = process.argv[4] === '--during-close';
+if (process.argv.length > (duringClose ? 5 : 4) || !Number.isInteger(seconds) || seconds < 1 || seconds > 86400 ||
   !Number.isInteger(intervalMs) || intervalMs < 1 || intervalMs > 1000) {
-  throw new RangeError('Expected seconds (1–86400) and interval milliseconds (1–1000)');
+  throw new RangeError('Expected seconds (1–86400) and interval milliseconds (1–1000), optionally --during-close');
 }
 
 const { register, unregister, eventAck } = wire;
 let sent = 0;
 let delivered = 0;
 let acknowledged = 0;
+let closingEvents = 0;
 let maxBatchMs = 0;
 let socket;
+let peerClosed;
 let stopPeer;
 const peer = await loopback({ after: fn => { stopPeer = fn; } }, (client, hex) => {
   if (hex === wire.connect) return client.write(wire.ready, 'hex');
   if (hex === register) {
     socket = client;
+    peerClosed = new Promise(resolve => client.once('close', resolve));
     return client.write(wire.bye1, 'hex');
   }
-  if (hex === unregister) return client.write(wire.bye, 'hex');
-  if (hex === wire.exit3) return client.write(wire.bye3, 'hex');
+  if (hex === unregister || hex === wire.exit3) {
+    const reply = hex === unregister ? wire.bye : wire.bye3;
+    if (!duringClose) return client.write(reply, 'hex');
+    // Keep shutdown events separate from the numbered delivery sequence.
+    const extra = frame(999999999 - closingEvents++);
+    return client.write(Buffer.concat([extra, Buffer.from(reply, 'hex')]));
+  }
   assert.equal(hex, eventAck);
   acknowledged++;
 }, { recordRequests: false });
 
 const start = performance.now();
 const controller = new AbortController();
-const watchdog = setTimeout(() => controller.abort(), seconds * 1000 + 30000);
+const watchdog = setTimeout(() => {
+  controller.abort();
+  socket?.destroy();
+}, seconds * 1000 + 30000);
 function sample(stage) {
   global.gc?.();
   const { heapUsed, rss } = process.memoryUsage();
   console.log(JSON.stringify({
     stage, seconds: Math.round((performance.now() - start) / 1000),
-    sent, delivered, acknowledged, connections: peer.connections, sockets: peer.sockets.size,
+    sent, delivered, closingEvents, acknowledged, connections: peer.connections, sockets: peer.sockets.size,
     maxBatchMs: Math.round(maxBatchMs), heapUsed, rss,
     listeners: getEventListeners(controller.signal, 'abort').length,
   }));
@@ -56,6 +68,17 @@ function frame(index) {
 }
 
 let stream;
+async function closeAndCheck() {
+  await stream.close();
+  // Local close can settle before the loopback peer processes the final ACK.
+  await peerClosed;
+  assert.equal(controller.signal.aborted, false, 'Event soak exceeded its deadline');
+  assert.equal(delivered, sent);
+  assert.equal(closingEvents, duringClose ? 2 * peer.connections : 0);
+  assert.equal(acknowledged, sent + closingEvents);
+  assert.equal(getEventListeners(controller.signal, 'abort').length, 0);
+}
+
 try {
   sample('start');
   let nextSample = start + 300000;
@@ -63,9 +86,7 @@ try {
   let batch = 0;
   while (performance.now() - start < seconds * 1000) {
     if (performance.now() >= reopenAt) {
-      await stream?.close();
-      assert.equal(acknowledged, delivered);
-      assert.equal(getEventListeners(controller.signal, 'abort').length, 0);
+      if (stream) await closeAndCheck();
       stream = await AttendanceStream.open({
         host: peer.host, port: peer.port, layout: 'event32', capacity: 32, signal: controller.signal,
       });
@@ -89,15 +110,11 @@ try {
     }
     await sleep(intervalMs);
   }
-  await stream.close();
-  assert.equal(acknowledged, sent);
-  assert.equal(delivered, sent);
-  assert.equal(getEventListeners(controller.signal, 'abort').length, 0);
+  await closeAndCheck();
 } finally {
   clearTimeout(watchdog);
   controller.abort();
   await stopPeer();
 }
-await sleep(50);
 assert.equal(peer.sockets.size, 0);
 sample('finished');

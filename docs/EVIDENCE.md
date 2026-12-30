@@ -596,6 +596,16 @@ Both experiments ended with one row and two store writes. The last request in ea
 
 **Conclusion** — Neither observation clears the review block. A matching public row omits fields needed to compare the full original record. The example controls the timing and gives no bound on a real device. Node 22.23.4 and 24.11.1 each passed 57 installed user checks, all 16 user simulator experiments and the lost-reply demo. No device was involved.
 
+## E053 | Live event validation during shutdown | 2026-12-30
+
+**Question** — Can a live event with a valid packet checksum receive a success acknowledgement even though its payload is invalid?
+
+**Reproduction** — With [9db14c3](https://github.com/Basselalshayeb2/zkteco-protocol-ts/commit/9db14c3cc24c9aa126f4d9d55ce5008e220eac90), send one event immediately before the unregistration or EXIT reply on loopback. Use a valid 32-byte event, a 36-byte payload on a 32-byte subscription or a 32-byte event dated February 30. Repeat in both acknowledgement modes. All eight invalid cases returned a clean close. In default mode the peer recorded one success acknowledgement for February 30 at each shutdown step. The delivery callback had returned before checking the payload.
+
+**Change** — [Decision 0033](decisions/0033-live-event-shutdown.md) keeps validation ahead of the discard. The [12 stream cases](../test/events.test.js) check the full outgoing command order and pending iterator result. All malformed cases fail close with `unexpected-event` and send zero event acknowledgements. Valid in-flight frames still receive one acknowledgement in send mode and none in omit mode. A [watch regression](../test/watch-attendance.test.js) checks that cleanup failure does not reconnect or leave an abort listener.
+
+**Measurement** — The [loopback stress script](../scripts/stress-events.mjs) can inject two valid events per closing session. An initial run counted 137 acknowledgements against 138 expected when sampled immediately after local close. The final count now waits for the peer socket to close. Both Node 22.23.4 and 24.11.1 passed the 12 stream cases and the watch regression. No terminal behavior during shutdown has been established.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
@@ -606,7 +616,7 @@ The [first clock check](CLOCK-CHECK.md) remains pending explicit device and oper
 | F18 | Unknown | Unverified | Read device information | Pending | E024 is offline only |
 | F18 | Unknown | Unverified | Connection authentication | Pending | E025 is offline only |
 | F18 | Unknown | Unverified | Read users and attendance | Pending | E012 is synthetic only |
-| F18 | Unknown | Unverified | Live attendance | Pending | E013, E020, E022, E027 and E040 are offline only |
+| F18 | Unknown | Unverified | Live attendance | Pending | E013, E020, E022, E027, E040 and E053 are offline only |
 | F18 | Unknown | Unverified | Preview user changes | Pending | E038 is offline only |
 | F18 | Unknown | Unverified | Create ordinary user | Pending separate approval | E033, E051 and E052 are offline only |
 | F18 | Unknown | Unverified | Rename existing user | Pending separate approval | E035, E040, E051 and E052 are offline only |

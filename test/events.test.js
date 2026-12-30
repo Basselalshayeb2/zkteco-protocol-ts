@@ -259,3 +259,45 @@ for (const [label, bytes, failure] of [
     assert.deepEqual(peer.requests, [wire.connect, register]);
   });
 }
+
+for (const mode of ['send', 'omit']) {
+  for (const [phase, command, reply] of [
+    ['unregistration', unregister, wire.bye],
+    ['EXIT', wire.exit3, wire.bye3],
+  ]) {
+    for (const kind of ['valid', 'wrong size', 'invalid date']) {
+      test(`${kind} event during ${phase} with eventAck ${mode}`, async t => {
+        const bytes = payload(kind === 'wrong size' ? 36 : 32);
+        if (kind === 'invalid date') bytes[28] = 30; // February 30, correct frame and checksum.
+        const late = peerPacket(500, 0, bytes, 1);
+        let closed;
+        const peer = await loopback(t, (socket, hex) => {
+          if (hex === wire.connect) {
+            closed = once(socket, 'close');
+            return socket.write(wire.ready, 'hex');
+          }
+          if (hex === register) return socket.write(registered);
+          if (hex === command) return socket.write(Buffer.concat([late, Buffer.from(reply, 'hex')]));
+          if (hex === unregister) return socket.write(wire.bye, 'hex');
+          if (hex === wire.exit3) return socket.write(wire.bye3, 'hex');
+          assert.equal(hex, eventAck);
+        });
+        const stream = await AttendanceStream.open({
+          host: peer.host, port: peer.port, layout: 'event32', eventAck: mode, timeoutMs: 2000,
+        });
+        const pending = stream.next();
+        const closing = stream.close();
+        if (kind === 'valid') await closing;
+        else await assert.rejects(closing, { code: 'unexpected-event' });
+        assert.deepEqual(await pending, { done: true, value: undefined });
+        assert.equal((await stream.next()).done, true);
+        await closed;
+        const requests = [wire.connect, register, unregister];
+        if (command === wire.exit3) requests.push(wire.exit3);
+        if (kind === 'valid' && mode === 'send') requests.push(eventAck);
+        if (kind === 'valid' && command === unregister) requests.push(wire.exit3);
+        assert.deepEqual(peer.requests, requests);
+      });
+    }
+  }
+}

@@ -196,3 +196,19 @@ test('aborted before first pull, or returned before first pull, never dials', as
   assert.equal((await unopened.next()).done, true);
   assert.equal(peer.connections, 0);
 });
+
+test('a malformed event during unregistration fails watch close without an ACK or retry', async t => {
+  const { watch, peer, controller } = await setup(t, (socket, hex) => {
+    if (hex !== wire.unregister) return standard(socket, hex);
+    const wrongLayout = peerPacket(500, 0, Buffer.alloc(36), 1);
+    socket.write(Buffer.concat([wrongLayout, Buffer.from(wire.bye, 'hex')]));
+  });
+  assert.deepEqual(await value(watch), connected(1));
+  const pending = watch.next();
+  await assert.rejects(watch.close(), { code: 'unexpected-event' });
+  assert.equal((await pending).done, true);
+  assert.equal((await watch.next()).done, true);
+  assert.equal(getEventListeners(controller.signal, 'abort').length, 0);
+  assert.deepEqual(peer.requests, [wire.connect, wire.register, wire.unregister]);
+  assert.equal(peer.connections, 1);
+});
