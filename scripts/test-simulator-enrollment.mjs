@@ -13,6 +13,14 @@ import { setup, user } from './simulator-fixture.mjs';
 const limits = { timeout: 10000 };
 const rows = [{ ...user }, { uid: 7, userId: '7', name: 'Other' }];
 
+function startData(flag, pin, slot) {
+  const data = Buffer.alloc(26);
+  data.write(pin);
+  data[24] = slot;
+  data[25] = flag;
+  return data;
+}
+
 async function probe(t, {
   directory = rows, occupied = false, delayMs = 60000, capacity = 100,
   latencyMs = 0, startTimeoutMs = 5000, holdSave = false,
@@ -79,12 +87,8 @@ async function probe(t, {
     },
     create: () => send(8, user72().subarray(4)),
     start: (flag, pin = user.userId, slot = 2) => {
-      const data = Buffer.alloc(26);
-      data.write(pin);
-      data[24] = slot;
-      data[25] = flag;
       pendingSave = 'unknown';
-      return send(61, data, startTimeoutMs);
+      return send(61, startData(flag, pin, slot), startTimeoutMs);
     },
     cancel: () => send(62, Buffer.alloc(0)),
     disconnect: () => channel.destroy(),
@@ -277,4 +281,62 @@ test('a successful cancel and unchanged storage do not supply a pending-work obs
   await peer.cancel();
   assert.deepEqual(peer.inspectStorage(target), { slot: 'empty', otherSlots: 0, pendingSave: 'unknown' });
   assert.deepEqual(peer.calls, [['lookup', 42, 2]]);
+});
+
+test('two simulator sessions can schedule the same empty slot before the first save settles', limits, async t => {
+  const firstSaving = Promise.withResolvers();
+  const releaseFirst = Promise.withResolvers();
+  const firstSaved = Promise.withResolvers();
+  const secondSaved = Promise.withResolvers();
+  t.after(() => releaseFirst.resolve());
+
+  // A separate store lets the second save finish while the first is still pending.
+  // Never retain generated contents. Each callback records only the slot and order.
+  const commits = [];
+  const lookups = [];
+  let started = 0;
+  const { engine, endpoint } = await setup(t, { enrollDelayMs: 20 }, {
+    getUserByUserId: async pin => pin === user.userId ? user : undefined,
+    getTemplate: async (uid, finger) => {
+      const match = commits.find(item => item.uid === uid && item.finger === finger);
+      lookups.push(Boolean(match));
+      return match;
+    },
+    counts: async () => ({ users: 1, templates: Number(commits.length > 0), attendance: 0 }),
+    saveTemplate: async ({ uid, finger }) => {
+      const order = ++started;
+      if (order === 1) {
+        firstSaving.resolve();
+        await releaseFirst.promise;
+      }
+      commits.push({ order, uid, finger });
+      if (order === 1) firstSaved.resolve();
+      else secondSaved.resolve();
+    },
+  });
+  assert.equal(endpoint.host, '127.0.0.1');
+  assert.equal(endpoint.port, engine.tcpPort);
+  async function connect() {
+    const channel = new TcpChannel('127.0.0.1', engine.tcpPort);
+    t.after(() => channel.destroy());
+    const { sessionId } = await channel.exchange(connectAttempt(performance.now() + 5000), t.signal);
+    let reply = 0;
+    return () => channel.exchange(new Attempt(61, sessionId, ++reply, performance.now() + 5000,
+      () => ({ status: 'complete' }), startData(0, user.userId, 2), 'info'), t.signal);
+  }
+
+  const first = await connect();
+  const second = await connect();
+  await first();
+  await firstSaving.promise;
+  await second();
+  await secondSaved.promise;
+  assert.deepEqual(commits, [{ order: 2, uid: user.uid, finger: 2 }]);
+  releaseFirst.resolve();
+  await firstSaved.promise;
+  assert.deepEqual(commits, [{ order: 2, uid: user.uid, finger: 2 }, { order: 1, uid: user.uid, finger: 2 }]);
+  // Once a save has committed the same zero flag must refuse the occupied slot.
+  await assert.rejects(second(), { code: 'device-rejected' });
+  assert.deepEqual(lookups, [false, false, true]);
+  assert.equal(started, 2);
 });

@@ -117,39 +117,44 @@ async function verifyRestoration(
   return { verificationFailures: failures };
 }
 
-/** One instance models one terminal. Ambiguous writes quarantine it until external review. */
+// One simulated peer may be passed to multiple coordinators. Retain the block for
+// that object's lifetime without holding the peer alive or pretending to lock a device.
+type PeerState =
+  | { status: 'busy' }
+  | { status: 'review-required'; target: Target; original: Baseline | undefined };
+const peerStates = new WeakMap<EnrollmentPeer, PeerState>();
+
 export class EnrollmentLab {
-  private active = false;
-  private review = false;
-  #baseline?: { target: Target; original: Baseline };
+  readonly #peer: EnrollmentPeer;
 
   constructor(
-    private readonly peer: EnrollmentPeer,
+    peer: EnrollmentPeer,
     private readonly captureTimeoutMs = 30_000,
     private readonly operationTimeoutMs = 5_000,
   ) {
+    this.#peer = peer;
     checkTimeout(captureTimeoutMs);
     checkTimeout(operationTimeoutMs);
   }
 
   /** Compare externally supplied evidence. Never contact the peer or authorize another attempt. */
   reviewObservation(state: Snapshot): ReviewObservation | undefined {
-    if (!this.#baseline) return undefined;
-    const { target, original } = this.#baseline;
-    return compareObservation(state, target, original);
+    const held = peerStates.get(this.#peer);
+    if (held?.status !== 'review-required' || !held.original) return undefined;
+    return compareObservation(state, held.target, held.original);
   }
 
   async enroll(input: Target, signal?: AbortSignal): Promise<EnrollmentReport> {
     if (signal !== undefined && !(signal instanceof AbortSignal)) throw new TypeError('Expected an AbortSignal');
     const cancelled = () => signal?.aborted;
-    if (this.active) return blocked('busy');
-    if (this.review) return blocked('review-required');
     const target = Object.freeze({ uid: input?.uid, userId: input?.userId, slot: input?.slot });
+    const held = peerStates.get(this.#peer);
+    if (held) return blocked(held.status);
     if (!validEnrollmentIdentity(target) || !Number.isInteger(target.slot) || target.slot < 0 || target.slot > 9) {
       return blocked('invalid-target');
     }
 
-    this.active = true;
+    peerStates.set(this.#peer, { status: 'busy' });
     const cleanup: [CleanupStep, () => Promise<void>][] = [];
     const cleanupFailures: CleanupStep[] = [];
     let original: Baseline | undefined;
@@ -173,7 +178,7 @@ export class EnrollmentLab {
     };
     const run = async (): Promise<Outcome> => {
       if (cancelled()) return { status: 'not-started', reason: 'cancelled' };
-      const state = await call('initial-inspection', () => this.peer.inspect(target));
+      const state = await call('initial-inspection', () => this.#peer.inspect(target));
       const initial = inspectSlots(state, target);
       if (initial.slot === 'identity-mismatch') {
         return { status: 'not-started', reason: 'identity-mismatch' };
@@ -182,7 +187,7 @@ export class EnrollmentLab {
         return { status: 'not-started', reason: 'slot-unavailable' };
       }
       if (initial.pendingSave !== false) return { status: 'not-started', reason: 'save-not-settled' };
-      const required = this.peer.enrollmentMask;
+      const required = this.#peer.enrollmentMask;
       if (!validMask(state.eventMask) || !validMask(required) || !required) {
         return { status: 'not-started', reason: 'unknown-mask' };
       }
@@ -195,35 +200,35 @@ export class EnrollmentLab {
       const { mode, eventMask: mask } = state;
       original = { mode, eventMask: mask, otherSlots: initial.otherSlots };
       const requestedMask = (mask | required) >>> 0;
-      cleanup.push(['restore-mask', () => this.peer.restoreMask(mask)]);
-      await call('observe', () => this.peer.observeEnrollment(requestedMask));
+      cleanup.push(['restore-mask', () => this.#peer.restoreMask(mask)]);
+      await call('observe', () => this.#peer.observeEnrollment(requestedMask));
       if (cancelled()) return { status: 'not-started', reason: 'cancelled' };
       if (mode === 'verifying') {
-        cleanup.push(['restore-verification', () => this.peer.resumeVerification()]);
-        await call('pause', () => this.peer.pauseVerification());
+        cleanup.push(['restore-verification', () => this.#peer.resumeVerification()]);
+        await call('pause', () => this.#peer.pauseVerification());
       }
       if (cancelled()) return { status: 'not-started', reason: 'cancelled' };
       // The directory or slot might have changed while pausing verification.
-      const current = await call('preflight', () => this.peer.inspect(target));
+      const current = await call('preflight', () => this.#peer.inspect(target));
       const ready = inspectSlots(current, target);
       if (ready.slot !== 'empty' || ready.pendingSave !== false || ready.otherSlots !== initial.otherSlots
         || current.mode !== 'idle' || current.eventMask !== requestedMask) {
         return { status: 'not-started', reason: 'preflight-changed' };
       }
       if (cancelled()) return { status: 'not-started', reason: 'cancelled' };
-      cleanup.push(['cancel-capture', () => this.peer.cancelCapture()]);
+      cleanup.push(['cancel-capture', () => this.#peer.cancelCapture()]);
       dispatched = true;
-      const start = await call('start', () => this.peer.begin(target));
+      const start = await call('start', () => this.#peer.begin(target));
       if (start === 'rejected') {
         // The peer explicitly refused this capture. There is nothing of ours to cancel.
         cleanup.pop();
         return { status: 'rejected' };
       }
       if (start !== 'accepted') return { status: 'unknown', reason: 'ambiguous-start' };
-      const capture = await waitForCapture(this.peer, current.directory, target, this.captureTimeoutMs, signal);
+      const capture = await waitForCapture(this.#peer, current.directory, target, this.captureTimeoutMs, signal);
       if (cancelled()) return { status: 'unknown', reason: 'cancelled-after-dispatch' };
       if (capture.status !== 'reported') return capture;
-      const after = await call('readback', () => this.peer.inspect(target));
+      const after = await call('readback', () => this.#peer.inspect(target));
       const saved = inspectSlots(after, target);
       if (saved.slot !== 'occupied' || saved.pendingSave !== false || saved.otherSlots !== initial.otherSlots) {
         return { status: 'unknown', reason: 'unverified-slot' };
@@ -256,13 +261,13 @@ export class EnrollmentLab {
       checks.verificationFailures.push('unobserved');
       if (outcome.status === 'unknown') checks.observedSlot = 'unobserved';
     } else if (original) {
-      const inspect = () => call('final-inspection', () => this.peer.inspect(target));
+      const inspect = () => call('final-inspection', () => this.#peer.inspect(target));
       Object.assign(checks, await verifyRestoration(inspect, target, original, outcome));
     }
-    this.review = outcome.status === 'unknown' || cleanupFailures.length !== 0 || checks.verificationFailures.length !== 0;
-    if (this.review && original) this.#baseline = { target, original };
-    this.active = false;
-    return { outcome, cleanupFailures, ...checks, ...(interruption && { interruption }), requiresReview: this.review };
+    const requiresReview = outcome.status === 'unknown' || cleanupFailures.length !== 0 || checks.verificationFailures.length !== 0;
+    if (requiresReview) peerStates.set(this.#peer, { status: 'review-required', target, original });
+    else peerStates.delete(this.#peer);
+    return { outcome, cleanupFailures, ...checks, ...(interruption && { interruption }), requiresReview };
   }
 }
 

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { getEventListeners } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
+import { EnrollmentLab } from '../lab-dist/enrollment.js';
 import { simulation, target } from '../lab/simulation.js';
 
 const seconds = Number(process.argv[2] ?? 10);
@@ -68,14 +69,20 @@ async function attempt(scenario) {
     if (scenario === 'lost-result') throw new Error('Lost result');
     return { kind: 'result', data: result };
   };
-  const report = await lab.enroll(target, signal);
+  const pending = lab.enroll(target, signal);
+  const concurrent = await new EnrollmentLab(peer).enroll(target);
+  assert.equal(concurrent.outcome.reason, 'busy');
+  const report = await pending;
   const before = [...calls];
   if (scenario === 'silent') late.reject(new Error('Late rejection'));
   else late.resolve({ kind: 'result', data: result });
   await new Promise(resolve => setImmediate(resolve));
   const review = scenario !== 'match' && scenario !== 'rejected';
   assert.equal(report.requiresReview, review);
-  if (review) assert.equal((await lab.enroll(target)).outcome.reason, 'review-required');
+  if (review) {
+    assert.equal((await lab.enroll(target)).outcome.reason, 'review-required');
+    assert.equal((await new EnrollmentLab(peer).enroll(target)).outcome.reason, 'review-required');
+  }
   assert.deepEqual(calls, before);
   assert.equal(calls.filter(step => step === 'begin').length, 1);
   assert.equal(detached, events ? 1 : 0);

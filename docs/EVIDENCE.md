@@ -549,6 +549,18 @@ On both Node versions, `npm run verify` passed 194 SDK tests, seven clock CLI te
 
 No F18 observation method for complete slot metadata and pending saves has been verified. No physical device or facility system was contacted.
 
+## E049 | Concurrent enrollment | 2026-12-30
+
+**Question** — Can a different coordinator or session start another capture before a prior one is resolved?
+
+**Coordinator experiment** — In [01354d0](https://github.com/Basselalshayeb2/zkteco-protocol-ts/commit/01354d0177b04c469e142f093a2a32f69d7335b6) two simultaneous coordinators sharing one simulated peer both reached dispatch. Both returned unknown after two starts. A newly constructed coordinator could also dispatch again after a lost reply. Three of four [regression cases](../lab/exclusivity.test.js) failed. Under [decision 0032](decisions/0032-enrollment-exclusion.md), the competing coordinator sees busy through final inspection, and a fresh instance respects an outstanding review. A clean rejection permits a later explicit attempt. Independent peers remain usable.
+
+**Simulator experiment** — The [pinned engine](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L725-L770) checks the stored slot before scheduling a per-session timer. The [sixteenth loopback experiment](../scripts/test-simulator-enrollment.mjs) held the first save inside the mock store and issued a start on a second session for the same synthetic user and slot. The zero flag was used throughout. Both checks saw an empty slot. Both starts were acknowledged. The second callback committed before the first was released. A subsequent start saw the stored slot and was refused.
+
+The mock recorded callback order and slot identifiers only. Two callbacks for the same pair are enough to disprove exclusive scheduling in this simulator. The experiment cannot establish replacement semantics or firmware behavior on an F18. Module-local protection does not extend to separate sessions.
+
+**Verification** — Node 22.23.4 and 24.11.1 each passed 88 lab cases, nine framing checks and 16 enrollment simulator experiments. Each five-minute [stress run](../scripts/stress-enrollment.mjs) completed 3,216 attempts across 12 scenarios. All 3,216 concurrent calls were refused while busy. All 2,680 cases requiring review per runtime remained blocked through a fresh coordinator. No hardware was involved.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
@@ -563,7 +575,7 @@ The [first clock check](CLOCK-CHECK.md) remains pending explicit device and oper
 | F18 | Unknown | Unverified | Preview user changes | Pending | E038 is offline only |
 | F18 | Unknown | Unverified | Create ordinary user | Pending separate approval | E033 is offline only |
 | F18 | Unknown | Unverified | Rename existing user | Pending separate approval | E035 and E040 are offline only |
-| F18 | Unknown | Unverified | Enrollment and voice | No hardware implementation | E014, E028, E037 and E042–E048 are offline only |
+| F18 | Unknown | Unverified | Enrollment and voice | No hardware implementation | E014, E028, E037 and E042–E049 are offline only |
 
 ## Adding evidence
 
