@@ -102,14 +102,13 @@ async function verifyRestoration(
       failures.push(settings.pendingSave === true ? 'pending-save' : 'save-state-unknown');
     }
     if (settings.otherSlots === 'changed') failures.push('other-slots');
-    if (outcome.status !== 'not-started') {
-      const observedSlot = settings.slot;
-      if (observedSlot === 'identity-mismatch') failures.push('identity');
-      if (outcome.status === 'unknown') return { verificationFailures: failures, observedSlot };
-      if (observedSlot !== 'identity-mismatch' && observedSlot !== (outcome.status === 'confirmed' ? 'occupied' : 'empty')) {
-        failures.push('slot');
-      }
-    }
+    // Setup can change terminal settings before dispatch. Compare against the
+    // original empty slot even if setup stopped or the caller cancelled.
+    const observedSlot = settings.slot;
+    if (observedSlot === 'identity-mismatch') failures.push('identity');
+    if (outcome.status === 'unknown') return { verificationFailures: failures, observedSlot };
+    const expected = outcome.status === 'confirmed' ? 'occupied' : 'empty';
+    if (observedSlot !== 'identity-mismatch' && observedSlot !== expected) failures.push('slot');
   } catch {
     failures.push('unobserved');
     if (outcome.status === 'unknown') return { verificationFailures: failures, observedSlot: 'unobserved' };

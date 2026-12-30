@@ -561,6 +561,16 @@ The mock recorded callback order and slot identifiers only. Two callbacks for th
 
 **Verification** — Node 22.23.4 and 24.11.1 each passed 88 lab cases, nine framing checks and 16 enrollment simulator experiments. Each five-minute [stress run](../scripts/stress-enrollment.mjs) completed 3,216 attempts across 12 scenarios. All 3,216 concurrent calls were refused while busy. All 2,680 cases requiring review per runtime remained blocked through a fresh coordinator. No hardware was involved.
 
+## E050 | Final inspection after interrupted setup | 2026-12-30
+
+**Question** — Can the lab skip identity and selected-slot verification when it never sent a start?
+
+**Reproduction** — With [188a728](https://github.com/Basselalshayeb2/zkteco-protocol-ts/commit/188a728055a7e1f48040ab61fd89e780735ace26), change the simulated peer while verification is paused. Occupying another slot required review. Occupying the selected slot, losing the owner or returning an incomplete inventory stopped dispatch but left the review flag clear. The same gap appeared if the caller cancelled during setup and the slot changed during restoration. All four new [regressions](../lab/slots.test.js) failed. One [earlier assertion](../lab/enrollment.test.js) explicitly allowed a conflicting identity after interrupted setup.
+
+**Resolution** — Apply [0031](decisions/0031-slot-metadata.md) to every final inspection with an established baseline. Retain the original reason the attempt stopped. Report failure to verify the identity or empty slot separately and preserve the review block. A clean final inspection after a refused setup still permits another explicit attempt. The [stress script](../scripts/stress-enrollment.mjs) now includes all four cases, each with zero starts, zero event reads and a competing coordinator.
+
+These checks compare synthetic snapshots. A change does not establish who caused it. No hardware observation or public API change is implied.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
@@ -575,7 +585,7 @@ The [first clock check](CLOCK-CHECK.md) remains pending explicit device and oper
 | F18 | Unknown | Unverified | Preview user changes | Pending | E038 is offline only |
 | F18 | Unknown | Unverified | Create ordinary user | Pending separate approval | E033 is offline only |
 | F18 | Unknown | Unverified | Rename existing user | Pending separate approval | E035 and E040 are offline only |
-| F18 | Unknown | Unverified | Enrollment and voice | No hardware implementation | E014, E028, E037 and E042–E049 are offline only |
+| F18 | Unknown | Unverified | Enrollment and voice | No hardware implementation | E014, E028, E037 and E042–E050 are offline only |
 
 ## Adding evidence
 

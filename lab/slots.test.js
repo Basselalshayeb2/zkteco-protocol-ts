@@ -136,3 +136,35 @@ test('later observations distinguish unresolved work from an occupied or empty s
   assert.equal(report.requiresReview, true);
   assert.deepEqual(calls, before);
 });
+
+for (const [label, change, finding] of [
+  ['occupied selection', { occupiedSlots: [target.slot] }, 'slot'],
+  ['incomplete inventory', { slotsComplete: false }, 'slot'],
+  ['missing owner', { directory: { complete: true, users: [] } }, 'identity'],
+]) {
+  test(`final inspection flags ${label} even when setup prevented dispatch`, async () => {
+    const { lab, peer, state, calls } = simulation();
+    const pause = peer.pauseVerification;
+    peer.pauseVerification = async () => { await pause(); Object.assign(state, change); };
+    const report = await lab.enroll(target);
+    assert.deepEqual(report.outcome, { status: 'not-started', reason: 'preflight-changed' });
+    assert.deepEqual(report.verificationFailures, [finding]);
+    assert.equal(report.requiresReview, true);
+    assert.equal((await lab.enroll(target)).outcome.reason, 'review-required');
+    assert.deepEqual(calls, ['inspect', 'observe', 'pause', 'inspect', 'resume', 'mask', 'inspect']);
+  });
+}
+
+test('cancellation before dispatch still checks the empty slot after restoring settings', async () => {
+  const { lab, peer, state, calls } = simulation();
+  const controller = new AbortController();
+  const pause = peer.pauseVerification;
+  peer.pauseVerification = async () => { await pause(); controller.abort(); };
+  const restore = peer.restoreMask;
+  peer.restoreMask = async mask => { await restore(mask); state.occupiedSlots = [target.slot]; };
+  const report = await lab.enroll(target, controller.signal);
+  assert.deepEqual(report.outcome, { status: 'not-started', reason: 'cancelled' });
+  assert.deepEqual(report.verificationFailures, ['slot']);
+  assert.equal(report.requiresReview, true);
+  assert.ok(!calls.includes('begin'));
+});

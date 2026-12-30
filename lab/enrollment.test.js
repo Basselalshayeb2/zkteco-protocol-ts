@@ -87,7 +87,8 @@ test('a conflicting identity appearing during setup or completion is independent
     const result = await lab.enroll(target);
     const sent = stage === 'nextEvent';
     assert.equal(result.outcome.status, sent ? 'unknown' : 'not-started');
-    assert.equal(result.requiresReview, sent);
+    assert.deepEqual(result.verificationFailures, ['identity']);
+    assert.equal(result.requiresReview, true);
     assert.equal(calls.includes('begin'), sent);
     assert.deepEqual(calls.slice(-3), ['resume', 'mask', 'inspect']);
   }

@@ -18,6 +18,8 @@ The [metadata check](../../lab/slots.ts) matches the UID, original external ID a
 
 A discrepancy after dispatch leaves the outcome unknown. A discrepancy first seen during restoration retains the primary outcome and requires review. A failed or rejected attempt cannot explain a newly occupied slot. A known pending save and an unavailable save status are separate findings.
 
+[E050](../EVIDENCE.md#e050--final-inspection-after-interrupted-setup--2026-12-30) clarifies the restoration rule when setup stops before dispatch. Once settings may have changed, compare the final snapshot with the baseline even on cancellation. Skipping the selected slot in this case hid both changes and missing evidence. The expected slot remains empty. Preserve the reason for stopping and require review for any unresolved difference. An initial refusal before changing settings needs no restoration.
+
 ## Why these checks
 
 [Aggregate counters](../EVIDENCE.md#e046--start-acknowledgements-and-aggregate-counts--2026-12-29) cannot identify the affected slot. Downloading a template just to test its existence would transfer biometric data. An empty observation immediately after cancellation cannot rule out a delayed save. Waiting longer or repeating that observation cannot establish an upper bound on the delay.

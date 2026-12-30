@@ -21,7 +21,7 @@ A timed-out call may be in flight. Any previously scheduled compensation can its
 
 After an ambiguous result, preserve the observed slot separately. An empty slot may change later. An occupied slot cannot identify which operation wrote it. Mismatched identity, unknown occupancy and an unavailable observation are distinct.
 
-A blocked [coordinator](../../lab/enrollment.ts) retains only the original selection, mode and mask as its comparison baseline. Given an independently supplied snapshot, `reviewObservation` compares the original identifiers, slot and settings without calling the peer. No comparison changes the original outcome, clears the block or starts cleanup. Without a trusted baseline it returns no comparison.
+A blocked [coordinator](../../lab/enrollment.ts) retains the original selection, mode and mask as its comparison baseline. [0031](0031-slot-metadata.md) adds the other occupied positions and [0032](0032-enrollment-exclusion.md) shares this block across coordinators for the same peer object. Given an independently supplied snapshot, `reviewObservation` compares the original identifiers, slot and settings without calling the peer. No comparison changes the original outcome, clears the block or starts cleanup. Without a trusted baseline it returns no comparison.
 
 ## Alternatives and limits
 

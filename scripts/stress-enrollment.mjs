@@ -12,8 +12,9 @@ if (process.argv.length > 3 || !Number.isInteger(seconds) || seconds < 1 || seco
 
 const started = performance.now();
 const result = Buffer.from('0000341230303030303700000002', 'hex');
+const setupChanges = ['slot-during-setup', 'missing-owner', 'partial-inventory', 'abort-during-setup'];
 const scenarios = ['match', 'raw-error', 'lost-result', 'abort', 'silent', 'rejected', 'flood', 'stalled-start',
-  'lost-restore', 'late-change', 'pending-save', 'other-slots'];
+  'lost-restore', 'late-change', 'pending-save', 'other-slots', ...setupChanges];
 const counts = Object.fromEntries(scenarios.map(key => [key, 0]));
 const shared = new AbortController().signal;
 let attempts = 0;
@@ -31,7 +32,8 @@ function sample(stage) {
 
 async function attempt(scenario) {
   const controller = new AbortController();
-  const signal = scenario === 'abort' ? controller.signal : shared;
+  const abortSetup = scenario === 'abort-during-setup';
+  const signal = scenario === 'abort' || abortSetup ? controller.signal : shared;
   const { lab, state, peer, calls } = simulation({
     initial: { occupiedSlots: [0, 9] },
     reject: scenario === 'rejected',
@@ -42,6 +44,17 @@ async function attempt(scenario) {
   const late = Promise.withResolvers();
   let events = 0;
   let detached = 0;
+  const stopsEarly = setupChanges.includes(scenario);
+  if (stopsEarly) {
+    const pause = peer.pauseVerification;
+    peer.pauseVerification = async () => {
+      await pause();
+      if (abortSetup) controller.abort();
+      else if (scenario === 'missing-owner') state.directory = { complete: true, users: [] };
+      else if (scenario === 'partial-inventory') state.slotsComplete = false;
+      else state.occupiedSlots.push(target.slot);
+    };
+  }
   if (scenario === 'stalled-start') {
     peer.begin = async () => {
       calls.push('begin');
@@ -50,9 +63,12 @@ async function attempt(scenario) {
       return 'accepted';
     };
   }
-  if (scenario === 'late-change') {
+  if (scenario === 'late-change' || abortSetup) {
     const restore = peer.restoreMask;
-    peer.restoreMask = async mask => { await restore(mask); state.occupiedSlots = [0, 9]; };
+    peer.restoreMask = async mask => {
+      await restore(mask);
+      state.occupiedSlots = abortSetup ? [0, 9, target.slot] : [0, 9];
+    };
   }
   peer.nextEvent = async reader => {
     if (++events === 1) reader.addEventListener('abort', () => { detached++; }, { once: true });
@@ -84,7 +100,12 @@ async function attempt(scenario) {
     assert.equal((await new EnrollmentLab(peer).enroll(target)).outcome.reason, 'review-required');
   }
   assert.deepEqual(calls, before);
-  assert.equal(calls.filter(step => step === 'begin').length, 1);
+  assert.equal(calls.filter(step => step === 'begin').length, stopsEarly ? 0 : 1);
+  if (stopsEarly) {
+    assert.equal(events, 0);
+    assert.deepEqual(report.outcome, { status: 'not-started', reason: abortSetup ? 'cancelled' : 'preflight-changed' });
+    assert.deepEqual(report.verificationFailures, [scenario === 'missing-owner' ? 'identity' : 'slot']);
+  }
   assert.equal(detached, events ? 1 : 0);
   assert.equal(getEventListeners(signal, 'abort').length, 0);
   switch (scenario) {
