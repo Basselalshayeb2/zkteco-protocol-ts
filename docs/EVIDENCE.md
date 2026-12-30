@@ -571,6 +571,21 @@ The mock recorded callback order and slot identifiers only. Two callbacks for th
 
 These checks compare synthetic snapshots. A change does not establish who caused it. No hardware observation or public API change is implied.
 
+## E051 | Concurrent user changes | 2026-12-30
+
+**Question** — Can two clients both report a successful change to the same UID and still lose one of their changes?
+
+**Method** — Run `npm run test:simulator:users -- ../zk-test-peer` against the [pinned engine](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L638-L656). Its handler looks up the UID, checks capacity for a new user and calls the store without an expected prior value. The last two [tests](../scripts/test-simulator-users.mjs) deliberately break the single-writer assumption. Hold the first store callback. Let the second connection finish writing, refreshing and verifying, and read the row again. Release the first callback and let its client verify. Read the directory from the second connection once more. This controls the order without depending on network timing.
+
+| Operation | Second client before release | First client after release | Same second request without overlap |
+| --- | --- | --- | --- |
+| Create with the same UID and different external IDs | `created`, its own identity visible | `created`, first identity replaces second | `identity-conflict` |
+| Rename with the same expected name | `renamed`, its own name visible | `renamed`, first name replaces second | `name-mismatch` |
+
+Both experiments ended with one row and two store writes. The last request in each control reached no write. Node 22.23.4 and 24.11.1 each passed all 14 simulator cases and 56 installed user checks. No device or persistent store was used.
+
+**Interpretation** — A clean full-directory comparison describes that read. A pending write can still replace the result. A third preflight read would move the race to a later point and increase transfer costs. Keep [0024](decisions/0024-user-creation.md) and [0025](decisions/0025-user-rename.md) restricted to a single writer. These tests establish a possible ordering in the simulator with a controlled store. They do not measure its frequency or establish firmware behavior.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
@@ -583,8 +598,8 @@ The [first clock check](CLOCK-CHECK.md) remains pending explicit device and oper
 | F18 | Unknown | Unverified | Read users and attendance | Pending | E012 is synthetic only |
 | F18 | Unknown | Unverified | Live attendance | Pending | E013, E020, E022, E027 and E040 are offline only |
 | F18 | Unknown | Unverified | Preview user changes | Pending | E038 is offline only |
-| F18 | Unknown | Unverified | Create ordinary user | Pending separate approval | E033 is offline only |
-| F18 | Unknown | Unverified | Rename existing user | Pending separate approval | E035 and E040 are offline only |
+| F18 | Unknown | Unverified | Create ordinary user | Pending separate approval | E033 and E051 are offline only |
+| F18 | Unknown | Unverified | Rename existing user | Pending separate approval | E035, E040 and E051 are offline only |
 | F18 | Unknown | Unverified | Enrollment and voice | No hardware implementation | E014, E028, E037 and E042–E050 are offline only |
 
 ## Adding evidence

@@ -151,3 +151,61 @@ test('a rename can persist despite a failed refresh, blocking further writes on 
     { status: 'not-started', reason: 'review-required' });
   assert.equal(peer.writes, 1);
 });
+
+// Deliberately violate the single-writer precondition. Let the second client
+// finish verification while the first write is waiting to reach storage.
+for (const operation of ['create', 'rename']) {
+  test(operation + ' readback cannot prevent a later commit from a second session', limits, async t => {
+    const creating = operation === 'create';
+    const firstWaiting = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    const clients = [];
+    t.after(async () => {
+      release.resolve();
+      await Promise.all(clients.map(client => client.close()));
+    });
+    let stored = creating ? undefined : { ...user, password: '', card: 0, role: 0 };
+    let writes = 0;
+    const { endpoint, unhandled } = await setup(t, {}, {
+      counts: async () => ({ users: Number(Boolean(stored)), templates: 0, attendance: 0 }),
+      getUser: async uid => uid === stored?.uid ? stored : undefined,
+      getUsers: async () => stored ? [stored] : [],
+      upsertUser: async row => {
+        if (++writes === 1) {
+          firstWaiting.resolve(true);
+          await release.promise;
+        }
+        stored = row;
+      },
+    });
+    assert.equal(endpoint.host, '127.0.0.1');
+    const connect = () => {
+      const client = new TcpDevice({ ...endpoint, allowUserCreation: creating, allowUserRename: !creating });
+      clients.push(client);
+      return client;
+    };
+    const first = connect();
+    const second = connect();
+    const earlier = { ...user, name: 'First' };
+    const later = { ...user, userId: creating ? '000008' : user.userId, name: 'Second' };
+    const change = (client, row) => creating
+      ? client.createUser({ ...input, ...row }) : client.renameUser({ ...rename, ...row });
+    const status = creating ? 'created' : 'renamed';
+    const pending = change(first, earlier);
+    try {
+      assert.equal(await Promise.race([firstWaiting.promise, pending]), true, 'first write never paused');
+      assert.deepEqual(await change(second, later), { status, user: later });
+      assert.deepEqual(await second.getUsers({ layout: 'user72' }), [later]);
+    } finally {
+      release.resolve();
+    }
+    assert.deepEqual(await pending, { status, user: earlier });
+    assert.deepEqual(await second.getUsers({ layout: 'user72' }), [earlier]);
+    // With no overlap, the identical second request sees the conflicting ID or stale name.
+    assert.deepEqual(await change(second, later), {
+      status: 'not-started', reason: creating ? 'identity-conflict' : 'name-mismatch',
+    });
+    assert.equal(writes, 2);
+    assert.deepEqual(unhandled, []);
+  });
+}

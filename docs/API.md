@@ -128,7 +128,7 @@ A preview keeps both write permissions unchanged. It reserves no identity. A lat
 
 ## Create an ordinary user
 
-**Experimental in `0.2.0-alpha.0`.** Use only with a disposable test peer under exclusive control. The published `0.1.0-alpha.3` package does not include this method. Command 8 can overwrite data if another writer races the directory check. A client cannot lock the device or other SDK instances. Never enable this operation on a production terminal.
+**Experimental in `0.2.0-alpha.0`.** Use only with a disposable test peer under exclusive control. The published `0.1.0-alpha.3` package does not include this method. Command 8 can overwrite data if another writer races the directory check. A client cannot lock the device or other SDK instances. In the [two-client experiment](https://github.com/Basselalshayeb2/zkteco-protocol-ts/blob/main/docs/EVIDENCE.md#e051--concurrent-user-changes--2026-12-30), two creates both returned `created` for one UID. The last write replaced the other row. Never enable this operation on a production terminal.
 
 ```js
 // Use inside the loopback example with its temporary peer and TcpDevice import.
@@ -183,7 +183,7 @@ export async function renameDemo(port) {
 
 `renameUser(options: RenameUserOptions): Promise<RenameUserResult>` accepts the same UID, external ID, new name, layout and optional signal as [creation](#create-an-ordinary-user). Supply the exact current `expectedName` as 0–24 printable ASCII characters. Spaces and leading zeros in IDs are significant. The complete old name field must match, including zero padding. The new name must contain a non-space character. Other fields cannot be set.
 
-One deadline covers connection, capacity, two complete directory reads, a single write, refresh and final readback. A full directory is acceptable. The first two snapshots must match by UID and every byte, regardless of row order. The SDK replaces only the 24 name bytes. Another writer can still race the final check. The peer may also change unrelated data during refresh.
+One deadline covers connection, capacity, two complete directory reads, a single write, refresh and final readback. A full directory is acceptable. The first two snapshots must match by UID and every byte, regardless of row order. The SDK replaces only the 24 name bytes. Another writer can still race the final check. [Two overlapping renames](https://github.com/Basselalshayeb2/zkteco-protocol-ts/blob/main/docs/EVIDENCE.md#e051--concurrent-user-changes--2026-12-30) with the same expected name both returned `renamed` in the simulator. The peer may also change unrelated data during refresh.
 
 | Result | Meaning and response |
 | --- | --- |

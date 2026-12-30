@@ -39,7 +39,9 @@ For the independent comparison, first review the checkout above, then run `npm r
 
 Use `npm run verify:users` for both write suites and examples. Run `npm run test:rename-user` for the [scripted rename cases](../test/writes/rename-user.test.js). Use `npm run check:package -- --create-user --rename-user` to run both write suites and their core and validation tests against an installed archive.
 
-The same `npm run test:simulator:users -- ../zk-test-peer` command runs 12 checks in total. The read-only previews report nonzero flags without changing the directory. Additional cases include a full directory with synthetic card and password fields, stale names, absent users, conflicting identifiers, unchanged names and refresh failure after rename.
+The same `npm run test:simulator:users -- ../zk-test-peer` command runs 14 checks in total. The read-only previews report nonzero flags without changing the directory. Additional cases include a full directory with synthetic card and password fields, stale names, absent users, conflicting identifiers, unchanged names and refresh failure after rename.
+
+**Two writers.** The final two cases delay a store callback while another client completes a creation or rename. Both clients verify their own changes. Only the last commit survives. [E051](EVIDENCE.md#e051--concurrent-user-changes--2026-12-30) includes the same requests without overlap.
 
 **Simulator-specific side effect.** On this revision, refresh clears positive roles. Two regression cases seed a different user with a nonzero role before creating or renaming an ordinary user. Both operations must report `unknown` at verification because the other row changed. This is a reason to use disposable data even with a simulator. See [E035](EVIDENCE.md#e035--name-only-user-updates--2026-12-28).
 
