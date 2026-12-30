@@ -122,6 +122,18 @@ Run `npm run demo:create-user` in this source checkout. The [example](../example
 
 Run `npm run demo:rename-user`. The [same loopback example](../examples/create-user.mjs) starts with one synthetic row and enables only [rename](API.md#rename-an-existing-user). It prints `renamed` and then `not-started name-mismatch` when a second request supplies the old name. The peer checks the exact row, including a nonzero byte outside the name, and accepts only one write.
 
+## Review an interrupted user write
+
+Run `npm run demo:review-user` from source. The [loopback peer](../examples/create-user.mjs) accepts a single creation request, drops its reply and delays the save. The SDK returns `unknown` and reconnects for reads.
+
+```text
+Connection lost during write. Outcome unknown
+First read is empty. Review still required.
+Later read matches. Review still required. One write sent.
+```
+
+Only the test peer releases the delayed change. A preview with the same client remains blocked after each read. Neither observation authorizes a retry. The [independent simulator](EVIDENCE.md#e052--delayed-user-writes-after-interruption--2026-12-30) also covers cancellation during rename.
+
 ## UDP experiment on loopback
 
 Run `npm run test:udp` to check a synthetic clock session, loss, reordered and duplicate datagrams and framing failures. The [experiment](decisions/0022-udp-experiment.md) takes no endpoint and exposes no SDK transport.

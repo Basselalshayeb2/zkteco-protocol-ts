@@ -5,8 +5,14 @@ import { loopback } from '../test/fixtures/loopback.js';
 import { peerPacket } from '../test/fixtures/peer-packet.js';
 import { user72 } from '../test/fixtures/records.js';
 
-const preview = process.argv.includes('--preview');
-const rename = !preview && process.argv.includes('--rename');
+const mode = process.argv[2];
+if (process.argv.length > 3 || ![undefined, '--preview', '--rename', '--review'].includes(mode)) {
+  throw new Error('Use no option, --preview, --rename or --review');
+}
+const preview = mode === '--preview';
+const rename = mode === '--rename';
+const review = mode === '--review';
+let delayedRow;
 let directory = preview || rename ? user72() : Buffer.alloc(4);
 if (rename) directory[4 + 39] = 7;
 if (preview) directory[4 + 2] = 14;
@@ -35,8 +41,12 @@ const peer = await loopback({ after: fn => { shutdown = fn; } }, (socket, hex) =
       expected[4 + 39] = 7;
     }
     assert.deepEqual(request.subarray(16), expected.subarray(4));
-    directory = expected;
     writes++;
+    if (review) {
+      delayedRow = expected;
+      return socket.end(); // Lose the write reply before the synthetic store commits.
+    }
+    directory = expected;
   } else if (![1000, 1001, 1013].includes(code)) {
     return socket.destroy();
   }
@@ -56,6 +66,26 @@ try {
       assert.deepEqual(result, { status: 'checked', hasNonzeroUserFlags: true });
     }
     console.log('Creation and rename checked. Nonzero flags detected. No writes or refresh sent.');
+  } else if (review) {
+    const result = await device.createUser(input);
+    assert.deepEqual(result, { status: 'unknown', stage: 'write', reason: 'disconnected' });
+    console.log('Connection lost during write. Outcome', result.status);
+    const read = () => device.getUsers({ layout: 'user72' });
+    const checkBlock = async () => {
+      const check = await device.previewUserCreation(input);
+      assert.deepEqual(check, { status: 'not-started', reason: 'review-required' });
+    };
+    assert.deepEqual(await read(), []);
+    await checkBlock();
+    console.log('First read is empty. Review still required.');
+
+    // Only the test peer controls this step. No client command triggers the save.
+    directory = delayedRow;
+    const { uid, userId, name } = input;
+    assert.deepEqual(await read(), [{ uid, userId, name }]);
+    await checkBlock();
+    assert.equal(peer.connections, 2);
+    console.log('Later read matches. Review still required. One write sent.');
   } else if (rename) {
     const first = await device.renameUser(change);
     assert.equal(first.status, 'renamed');

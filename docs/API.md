@@ -194,6 +194,12 @@ One deadline covers connection, capacity, two complete directory reads, a single
 
 Invalid options, malformed preflight records and session failures before dispatch reject the promise. After dispatch, cancellation can leave the change installed. Neither operation retries automatically. A fresh public user read omits credentials and roles, so it cannot resolve all possible mismatches.
 
+## Review an interrupted user write
+
+When creation or rename returns `unknown`, keep the outcome and stage in your application's private review record. Stop both kinds of writes. Use the same client's `getUsers({ layout: 'user72' })` for authorized observation. It can reconnect for reads while previews and writes stay blocked.
+
+An empty directory or the old name can precede a delayed save. Even a matching public row leaves hidden fields unverified. Keep the unresolved state across client replacement and application restarts. Never replay a write based on a single read. Run `npm run demo:review-user` in the source checkout for a synthetic [lost reply and delayed save](https://github.com/Basselalshayeb2/zkteco-protocol-ts/blob/main/docs/EVIDENCE.md#e052--delayed-user-writes-after-interruption--2026-12-30).
+
 ## Listen for events
 
 ```js

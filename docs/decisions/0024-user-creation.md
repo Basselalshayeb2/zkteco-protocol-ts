@@ -18,4 +18,6 @@ Confirm the exact new row and previous UID to ID mappings in a fresh directory r
 
 Mark dispatch immediately before handing bytes to TCP. Once dispatched, an explicit empty refusal of command 8 is distinct from silence or a failed refresh. Treat ambiguous outcomes as unknown. Retire that session and block creation on the same client. Allow reads for reconciliation. Never retry automatically or compensate with deletion. A new process or instance has no memory of this block. Applications must retain unresolved outcomes across restarts.
 
+[E051](../EVIDENCE.md#e051--concurrent-user-changes--2026-12-30) demonstrates lost updates with two writers. [E052](../EVIDENCE.md#e052--delayed-user-writes-after-interruption--2026-12-30) shows why even a single writer must preserve the review block after an unchanged read.
+
 Revisit with evidence of a conditional create command, independent encoding or layout examples, or a separately approved disposable-device test. Before introducing updates, demonstrate that changing only a name preserves every other byte, including opaque fields. A general-purpose upsert is out of scope.

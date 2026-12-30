@@ -188,3 +188,24 @@ test('close during the write leaves the result unknown and the client closed', a
   assert.deepEqual(await client.createUser(input), { status: 'unknown', stage: 'write', reason: 'closed' });
   await assert.rejects(client.createUser(input), { code: 'closed' });
 });
+
+test('unchanged then matching reads cannot authorize replay after a lost write reply', async t => {
+  const visible = [];
+  const { client, commands, peer } = await setup(t, {
+    after: visible,
+    fault: ({ socket, code }) => code === 8 && socket.end(),
+  });
+  const result = await client.createUser(input);
+  assert.deepEqual(result, { status: 'unknown', stage: 'write', reason: 'disconnected' });
+  const blocked = { status: 'not-started', reason: 'review-required' };
+  const checkReview = async rows => {
+    assert.deepEqual(await client.getUsers({ layout: 'user72' }), rows);
+    assert.deepEqual(await client.previewUserCreation(input), blocked);
+    assert.deepEqual(await client.createUser(input), blocked);
+  };
+  await checkReview([]);
+  visible.push(expected);
+  await checkReview([user]);
+  assert.equal(peer.connections, 2);
+  assert.deepEqual(commands, [1000, 50, 1503, 8, 1000, 1503, 1503]);
+});

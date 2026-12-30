@@ -152,38 +152,55 @@ test('a rename can persist despite a failed refresh, blocking further writes on 
   assert.equal(peer.writes, 1);
 });
 
-// Deliberately violate the single-writer precondition. Let the second client
-// finish verification while the first write is waiting to reach storage.
-for (const operation of ['create', 'rename']) {
-  test(operation + ' readback cannot prevent a later commit from a second session', limits, async t => {
-    const creating = operation === 'create';
-    const firstWaiting = Promise.withResolvers();
-    const release = Promise.withResolvers();
-    const clients = [];
-    t.after(async () => {
-      release.resolve();
-      await Promise.all(clients.map(client => client.close()));
-    });
-    let stored = creating ? undefined : { ...user, password: '', card: 0, role: 0 };
-    let writes = 0;
-    const { endpoint, unhandled } = await setup(t, {}, {
-      counts: async () => ({ users: Number(Boolean(stored)), templates: 0, attendance: 0 }),
-      getUser: async uid => uid === stored?.uid ? stored : undefined,
-      getUsers: async () => stored ? [stored] : [],
-      upsertUser: async row => {
-        if (++writes === 1) {
-          firstWaiting.resolve(true);
-          await release.promise;
-        }
-        stored = row;
-      },
-    });
-    assert.equal(endpoint.host, '127.0.0.1');
-    const connect = () => {
+// Hold the first command 8 in the synthetic store. Later sessions can still
+// observe the prior directory until the test explicitly releases the write.
+async function delayedStore(t, creating) {
+  const waiting = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const committed = Promise.withResolvers();
+  const clients = [];
+  t.after(async () => {
+    release.resolve();
+    await Promise.all(clients.map(client => client.close()));
+  });
+  let stored = creating ? undefined : { ...user, password: '', card: 0, role: 0 };
+  let writes = 0;
+  const { endpoint, unhandled } = await setup(t, {}, {
+    counts: async () => ({ users: stored ? 1 : 0, templates: 0, attendance: 0 }),
+    getUser: async uid => uid === stored?.uid ? stored : undefined,
+    getUsers: async () => stored ? [stored] : [],
+    upsertUser: async row => {
+      const first = ++writes === 1;
+      if (first) {
+        waiting.resolve(true);
+        await release.promise;
+      }
+      stored = row;
+      if (first) committed.resolve();
+    },
+  });
+  assert.equal(endpoint.host, '127.0.0.1');
+  return {
+    connect() {
       const client = new TcpDevice({ ...endpoint, allowUserCreation: creating, allowUserRename: !creating });
       clients.push(client);
       return client;
-    };
+    },
+    async waitForWrite(pending) {
+      assert.equal(await Promise.race([waiting.promise, pending]), true, 'first write never paused');
+    },
+    release: release.resolve, committed: committed.promise, unhandled,
+    get writes() { return writes; },
+  };
+}
+
+for (const operation of ['create', 'rename']) {
+  const creating = operation === 'create';
+  // Deliberately violate the single-writer precondition. Let the second client
+  // finish verification while the first write is waiting to reach storage.
+  test(operation + ' readback cannot prevent a later commit from a second session', limits, async t => {
+    const peer = await delayedStore(t, creating);
+    const { connect } = peer;
     const first = connect();
     const second = connect();
     const earlier = { ...user, name: 'First' };
@@ -193,11 +210,11 @@ for (const operation of ['create', 'rename']) {
     const status = creating ? 'created' : 'renamed';
     const pending = change(first, earlier);
     try {
-      assert.equal(await Promise.race([firstWaiting.promise, pending]), true, 'first write never paused');
+      await peer.waitForWrite(pending);
       assert.deepEqual(await change(second, later), { status, user: later });
       assert.deepEqual(await second.getUsers({ layout: 'user72' }), [later]);
     } finally {
-      release.resolve();
+      peer.release();
     }
     assert.deepEqual(await pending, { status, user: earlier });
     assert.deepEqual(await second.getUsers({ layout: 'user72' }), [earlier]);
@@ -205,7 +222,36 @@ for (const operation of ['create', 'rename']) {
     assert.deepEqual(await change(second, later), {
       status: 'not-started', reason: creating ? 'identity-conflict' : 'name-mismatch',
     });
-    assert.equal(writes, 2);
-    assert.deepEqual(unhandled, []);
+    assert.equal(peer.writes, 2);
+    assert.deepEqual(peer.unhandled, []);
+  });
+
+  test(operation + ' can commit after cancellation and an unchanged directory read', limits, async t => {
+    const peer = await delayedStore(t, creating);
+    const client = peer.connect();
+    const controller = new AbortController();
+    const { signal } = controller;
+    const pending = creating ? client.createUser({ ...input, signal }) : client.renameUser({ ...rename, signal });
+    const checkBlock = async () => {
+      const blocked = { status: 'not-started', reason: 'review-required' };
+      assert.deepEqual(await client.previewUserCreation(input), blocked);
+      assert.deepEqual(await client.previewUserRename(rename), blocked);
+      assert.deepEqual(await (creating ? client.createUser(input) : client.renameUser(rename)), blocked);
+    };
+    try {
+      await peer.waitForWrite(pending);
+      controller.abort();
+      assert.deepEqual(await pending, { status: 'unknown', stage: 'write', reason: 'cancelled' });
+      assert.deepEqual(await client.getUsers({ layout: 'user72' }), creating ? [] : [user]);
+      await checkBlock();
+    } finally {
+      peer.release();
+    }
+    await peer.committed;
+    const changed = creating ? user : { ...user, name: rename.name };
+    assert.deepEqual(await client.getUsers({ layout: 'user72' }), [changed]);
+    await checkBlock();
+    assert.equal(peer.writes, 1);
+    assert.deepEqual(peer.unhandled, []);
   });
 }
