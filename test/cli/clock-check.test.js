@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { test } from 'node:test';
-import { loopback } from './fixtures/loopback.js';
-import { wire } from './fixtures/session.js';
+import { loopback } from '../fixtures/loopback.js';
+import { wire } from '../fixtures/session.js';
 
 const before = '2000-02-29 23:59:59';
 const after = '2000-03-01 01:02:03';

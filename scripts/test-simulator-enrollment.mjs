@@ -6,32 +6,47 @@ import { Attempt } from '../dist/session/attempt.js';
 import { connectAttempt } from '../dist/session/control.js';
 import { TcpChannel } from '../dist/session/tcp-channel.js';
 import { planUser, unambiguousEnrollment } from '../lab-dist/identity.js';
+import { inspectSlots } from '../lab-dist/slots.js';
 import { user72 } from '../test/fixtures/records.js';
 import { setup, user } from './simulator-fixture.mjs';
 
 const limits = { timeout: 10000 };
 const rows = [{ ...user }, { uid: 7, userId: '7', name: 'Other' }];
 
-async function probe(t, { directory = rows, occupied = false, delayMs = 60000, capacity = 100 } = {}) {
+async function probe(t, {
+  directory = rows, occupied = false, delayMs = 60000, capacity = 100,
+  latencyMs = 0, startTimeoutMs = 5000, holdSave = false,
+} = {}) {
   const calls = [];
   const users = directory.map(row => ({ ...row, role: 0, password: '', card: 0 }));
+  const slots = new Set(occupied ? users.map(row => `${row.uid}:2`) : []);
+  // Each test peer receives at most one start. Only the mock store observes a save.
+  let pendingSave = false;
+  const saving = Promise.withResolvers();
+  const release = Promise.withResolvers();
   const saved = Promise.withResolvers();
+  t.after(() => release.resolve());
   const { endpoint, engine } = await setup(t, { enrollDelayMs: delayMs, userCapacity: capacity }, {
     getUsers: async () => users,
     getUserByUserId: async id => users.find(row => row.userId === id),
     getUser: async uid => users.find(row => row.uid === uid),
-    counts: async () => ({ users: users.length, templates: occupied ? 1 : 0, attendance: 0 }),
+    counts: async () => ({ users: users.length, templates: slots.size, attendance: 0 }),
     upsertUser: async row => {
       calls.push(['upsert', row.uid, row.userId]);
       users.push(row);
     },
     getTemplate: async (uid, finger) => {
       calls.push(['lookup', uid, finger]);
-      return occupied ? { uid, finger } : undefined;
+      return slots.has(`${uid}:${finger}`) ? { uid, finger } : undefined;
     },
     // The engine generates a synthetic value. The mock records only slot metadata.
     saveTemplate: async ({ uid, finger }) => {
+      pendingSave = true;
+      saving.resolve();
+      if (holdSave) await release.promise;
+      slots.add(`${uid}:${finger}`);
       calls.push(['save', uid, finger]);
+      pendingSave = false;
       saved.resolve();
     },
   });
@@ -39,25 +54,59 @@ async function probe(t, { directory = rows, occupied = false, delayMs = 60000, c
   assert.equal(endpoint.port, engine.tcpPort);
   const channel = new TcpChannel('127.0.0.1', engine.tcpPort);
   t.after(() => channel.destroy());
-  const deadline = performance.now() + 5000;
-  const { sessionId } = await channel.exchange(connectAttempt(deadline), t.signal);
+  const { sessionId } = await channel.exchange(connectAttempt(performance.now() + 5000), t.signal);
+  if (latencyMs) engine.setFault({ latencyMs });
   let reply = 0;
-  async function send(command, data) {
-    await channel.exchange(new Attempt(command, sessionId, ++reply, deadline,
+  async function send(command, data, timeoutMs = 5000) {
+    await channel.exchange(new Attempt(command, sessionId, ++reply, performance.now() + timeoutMs,
       () => ({ status: 'complete' }), data, 'info'), t.signal);
   }
   return {
-    calls, saved: saved.promise,
+    calls, saved: saved.promise, saving: saving.promise, release: release.resolve,
+    // Local instrumentation only. Neither a device request nor a template lookup.
+    inspectStorage(target) {
+      const owner = users.find(row => row.uid === target.uid);
+      assert.ok(owner);
+      const occupiedSlots = [];
+      for (let index = 0; index < 10; index++) {
+        if (slots.has(`${owner.uid}:${index}`)) occupiedSlots.push(index);
+      }
+      return inspectSlots({
+        uid: owner.uid, userId: owner.userId, slot: target.slot,
+        directory: { complete: true, users: users.map(({ uid, userId }) => ({ uid, userId })) },
+        slotsComplete: true, occupiedSlots, pendingSave,
+      }, target);
+    },
     create: () => send(8, user72().subarray(4)),
-    start: (flag, pin = user.userId) => {
+    start: (flag, pin = user.userId, slot = 2) => {
       const data = Buffer.alloc(26);
       data.write(pin);
-      data[24] = 2;
+      data[24] = slot;
       data[25] = flag;
-      return send(61, data);
+      pendingSave = 'unknown';
+      return send(61, data, startTimeoutMs);
     },
     cancel: () => send(62, Buffer.alloc(0)),
     disconnect: () => channel.destroy(),
+    async cancelFromNewSession() {
+      const other = new TcpChannel('127.0.0.1', engine.tcpPort);
+      try {
+        const deadline = performance.now() + 5000;
+        const connected = await other.exchange(connectAttempt(deadline), t.signal);
+        await other.exchange(new Attempt(62, connected.sessionId, 1, deadline,
+          () => ({ status: 'complete' }), Buffer.alloc(0), 'info'), t.signal);
+      } finally {
+        await other.destroy();
+      }
+    },
+    async readCapacity() {
+      const client = new TcpDevice(endpoint);
+      try {
+        return await client.getDeviceCapacity();
+      } finally {
+        await client.close();
+      }
+    },
     read: async () => {
       const client = new TcpDevice(endpoint);
       try {
@@ -138,5 +187,94 @@ test('cancellation before the scheduled save leaves no change during the observa
   await peer.start(0);
   await peer.cancel();
   await new Promise(resolve => setTimeout(resolve, 600));
+  assert.deepEqual(peer.calls, [['lookup', 42, 2]]);
+});
+
+test('synthetic storage can change before a delayed start acknowledgement', limits, async t => {
+  const peer = await probe(t, { delayMs: 20, latencyMs: 300 });
+  const start = peer.start(0);
+  assert.equal(await Promise.race([peer.saved.then(() => 'saved'), start.then(() => 'accepted')]), 'saved');
+  await start;
+  assert.deepEqual(peer.calls, [['lookup', 42, 2], ['save', 42, 2]]);
+});
+
+test('a timed-out start can still change synthetic storage after the channel closes', limits, async t => {
+  const peer = await probe(t, { delayMs: 50, latencyMs: 800, startTimeoutMs: 350, holdSave: true });
+  const timeout = assert.rejects(peer.start(0), { code: 'timeout' });
+  await Promise.all([peer.saving, timeout]);
+  await peer.disconnect();
+  assert.deepEqual(peer.calls, [['lookup', 42, 2]]);
+  peer.release();
+  await peer.saved;
+  assert.deepEqual(peer.calls, [['lookup', 42, 2], ['save', 42, 2]]);
+});
+
+test('a new session can acknowledge cancellation while the old timer still runs', limits, async t => {
+  const peer = await probe(t, { delayMs: 1000 });
+  await peer.start(0);
+  await peer.disconnect();
+  await peer.cancelFromNewSession();
+  assert.deepEqual(peer.calls, [['lookup', 42, 2]]);
+  await peer.saved;
+  assert.deepEqual(peer.calls, [['lookup', 42, 2], ['save', 42, 2]]);
+});
+
+test('even same-session cancellation cannot undo an in-flight save', limits, async t => {
+  const peer = await probe(t, { delayMs: 50, holdSave: true });
+  await peer.start(0);
+  await peer.saving;
+  await peer.cancel();
+  assert.deepEqual(peer.calls, [['lookup', 42, 2]]);
+  peer.release();
+  await peer.saved;
+  assert.deepEqual(peer.calls, [['lookup', 42, 2], ['save', 42, 2]]);
+});
+
+test('capacity and directory reads cannot identify the user or slot that changed', limits, async t => {
+  const other = { uid: 73, userId: '000171', name: 'Other' };
+  const observations = [];
+  for (const [owner, slot] of [[user, 2], [user, 3], [other, 2]]) {
+    const peer = await probe(t, { directory: [user, other], delayMs: 20 });
+    const before = await peer.readCapacity();
+    const directory = await peer.read();
+    await peer.start(0, owner.userId, slot);
+    await peer.saved;
+    const after = await peer.readCapacity();
+    assert.equal(after.fingerprintTemplates.count, before.fingerprintTemplates.count + 1);
+    assert.deepEqual(await peer.read(), directory);
+    assert.deepEqual(peer.calls, [['lookup', owner.uid, slot], ['save', owner.uid, slot]]);
+    const selected = peer.inspectStorage({ uid: user.uid, userId: user.userId, slot: 2 });
+    assert.equal(selected.slot, owner.uid === user.uid && slot === 2 ? 'occupied' : 'empty');
+    assert.equal(selected.otherSlots, owner.uid === user.uid && slot === 3 ? 1 << 3 : 0);
+    assert.equal(selected.pendingSave, false);
+    observations.push({ before, after, directory });
+  }
+  assert.deepEqual(observations[0], observations[1]);
+  assert.deepEqual(observations[0], observations[2]);
+});
+
+test('the mock observes a pending save even after a cancellation acknowledgement', limits, async t => {
+  const target = { uid: user.uid, userId: user.userId, slot: 2 };
+  const peer = await probe(t, { directory: [user], delayMs: 20, holdSave: true });
+  const before = peer.inspectStorage(target);
+  assert.deepEqual(before, { slot: 'empty', otherSlots: 0, pendingSave: false });
+  assert.deepEqual(peer.calls, []);
+  await peer.start(0);
+  await peer.saving;
+  await peer.cancel();
+  assert.deepEqual(peer.inspectStorage(target), { slot: 'empty', otherSlots: 0, pendingSave: true });
+  peer.release();
+  await peer.saved;
+  assert.deepEqual(peer.inspectStorage(target), { slot: 'occupied', otherSlots: 0, pendingSave: false });
+  assert.equal(peer.inspectStorage({ ...target, userId: '7' }).slot, 'identity-mismatch');
+  assert.deepEqual(peer.calls, [['lookup', 42, 2], ['save', 42, 2]]);
+});
+
+test('a successful cancel and unchanged storage do not supply a pending-work observation', limits, async t => {
+  const target = { uid: user.uid, userId: user.userId, slot: 2 };
+  const peer = await probe(t, { directory: [user] });
+  await peer.start(0);
+  await peer.cancel();
+  assert.deepEqual(peer.inspectStorage(target), { slot: 'empty', otherSlots: 0, pendingSave: 'unknown' });
   assert.deepEqual(peer.calls, [['lookup', 42, 2]]);
 });

@@ -92,11 +92,15 @@ Add read-only user and attendance retrieval incrementally. Test multiple record 
 
 **Exit** — Synthetic event and response interleaving is reliable. Document what may be missed during disconnection. Verify each supported operation separately.
 
-## 5. Controlled writes and enrollment | simulator complete, hardware pending
+## 5. Controlled writes and enrollment | offline experiments, hardware pending
 
 [Decision 0014](decisions/0014-enrollment-lab.md) records the simulator's outcome and recovery contract. [Decision 0021](decisions/0021-enrollment-evidence.md) adds exact identity checks and independent slot readback. The [peer comparison](SIMULATORS.md#separate-enrollment-experiments) includes user creation in memory. The SDK has no enrollment or voice operation.
 
-Design write outcome and cleanup contracts first. Test ambiguous success, failed enrollment, existing template preservation, cancellation and restoration failures with the simulator. Use disposable test identities on designated hardware for approved writes. Evaluate voice playback independently. Keep biometric template export out of the initial scope.
+[Decision 0028](decisions/0028-enrollment-events.md) bounds progress and completion after acceptance. [E042](EVIDENCE.md#e042--bounded-enrollment-events--2026-12-29) covers silent and late replies, event floods and cancellation. [Decision 0029](decisions/0029-enrollment-recovery.md) covers stalled starts, interrupted restoration and independent review. [E044](EVIDENCE.md#e044--simulator-cancellation-boundaries--2026-12-29) shows why even acknowledged cancellation cannot establish rollback. [E045](EVIDENCE.md#e045--enrollment-frame-boundaries--2026-12-29) compares the lab and pyzk on the same event bytes across different read boundaries.
+
+[E046](EVIDENCE.md#e046--start-acknowledgements-and-aggregate-counts--2026-12-29) rules out aggregate counts as a substitute for slot inspection. Preserve occupied slots and keep uncertain writes blocked for review. Use disposable test identities on designated hardware for approved writes. Evaluate voice playback independently. Keep biometric template export out of the initial scope.
+
+The [sustained checks](EVIDENCE.md#e047--sustained-enrollment-and-final-verification--2026-12-30) exercise interruption and recovery on disposable peers. Run the [enrollment demo](EXAMPLES.md#offline-enrollment-lab) to see a later slot change after a lost reply. [Decision 0031](decisions/0031-slot-metadata.md) and [E048](EVIDENCE.md#e048--slot-metadata-and-pending-saves--2026-12-30) cover metadata from a controlled store. The remaining gap is a verified source of complete slot and pending-save information on the intended hardware without retrieving templates.
 
 **Exit** — Document failure outcomes and verify recovery on test hardware before recommending writes. No facility rollout is implied.
 

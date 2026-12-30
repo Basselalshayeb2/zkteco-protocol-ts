@@ -128,4 +128,12 @@ Run `npm run test:udp` to check a synthetic clock session, loss, reordered and d
 
 ## Offline enrollment lab
 
+`npm run check` also replays the [synthetic event frames](../lab/enrollment-frames.txt) through the packet reader and coordinator. For the optional Python comparison, run `py -3.10 scripts/compare-pyzk-enrollment.py` on Windows with the pinned pyzk 0.9 installation described in [E002](EVIDENCE.md). The [comparison table](EVIDENCE.md#e045--enrollment-frame-boundaries--2026-12-29) separates read boundaries from identity checks.
+
 `npm run test:lab` exercises the [enrollment and voice model](decisions/0014-enrollment-lab.md) using only simulated state. It has no hardware adapter. Its output stays outside the SDK distribution. The [separate peer comparison](SIMULATORS.md#separate-enrollment-experiments) tests identity selection, cancellation and synthetic slot changes. [Decision 0026](decisions/0026-enrollment-verification.md) explains why exact identifiers and a final check of restored state both matter.
+
+The [event tests](../lab/enrollment.test.js) include progress followed by a result, a silent peer, a late reply and cancellation. [Decision 0028](decisions/0028-enrollment-events.md) explains why a high score only counts as progress and an error without a target requires review.
+
+Run `npm run demo:enrollment` to see a confirmed capture preserving two other slots, then an empty slot with a pending save that later becomes occupied. [Decision 0031](decisions/0031-slot-metadata.md) explains the independent observations. The [example](../examples/enrollment.mjs) accepts no arguments. [Decision 0029](decisions/0029-enrollment-recovery.md) explains why the second attempt stays blocked.
+
+For repeated in-memory trials, run `npm run stress:enrollment -- 60`. The argument is a duration in seconds from 1 to 86,400. The [script](../scripts/stress-enrollment.mjs) completes its current twelve-case cycle before stopping. It checks delayed starts, progress floods, aborts, late replies, failed restoration, pending saves and unrelated slot changes. Output contains aggregate counts and heap samples.

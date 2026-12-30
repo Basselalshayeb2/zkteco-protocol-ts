@@ -313,7 +313,7 @@ All ten cases passed on Windows with Node 22.23.4. CONNECT, GET_TIME and EXIT ma
 
 ## E030 | One-read procedure rehearsal | 2026-12-24
 
-The [CLI tests](../test/clock-check.test.js) launched the [clock helper](../scripts/clock-check.mjs) against local scripted TCP peers. Missing opt-in, a non-IP host, a missing first observation or February 30 prevented any connection. The success case sent exactly CONNECT, GET_TIME and EXIT once across a synthetic leap-day boundary. A challenge stopped after CONNECT. A silent clock expired after one request without retry. Date validation and close failure were reported separately. A failed EXIT could not turn into a successful check even when the displayed interval matched. The test output omitted endpoints and display values.
+The [CLI tests](../test/cli/clock-check.test.js) launched the [clock helper](../scripts/clock-check.mjs) against local scripted TCP peers. Missing opt-in, a non-IP host, a missing first observation or February 30 prevented any connection. The success case sent exactly CONNECT, GET_TIME and EXIT once across a synthetic leap-day boundary. A challenge stopped after CONNECT. A silent clock expired after one request without retry. Date validation and close failure were reported separately. A failed EXIT could not turn into a successful check even when the displayed interval matched. The test output omitted endpoints and display values.
 
 The [device procedure](CLOCK-CHECK.md) remains pending. Operator timing, clock behavior, firmware and cleanup on real hardware are unverified.
 
@@ -457,6 +457,98 @@ An anonymous download of both [GitHub assets](https://github.com/Basselalshayeb2
 
 The [npm release](https://www.npmjs.com/package/zkteco-protocol-ts/v/0.2.0-alpha.0) moved `alpha` to `0.2.0-alpha.0` and left `latest` at `0.1.0-alpha.0`. The public registry download matched the GitHub SHA-256 above. Fresh Windows installs of `@alpha` on Node 22.23.4 and `@0.2.0-alpha.0` on Node 24.11.1 each matched all 68 release files, ran the loopback example and passed 56 user management tests and 12 simulator checks. The registry integrity value matched the local archive, `sha512-FLj3m5Z9FMYPLvM93ggcFeg4QuXkII3qKk7XQJNlE5kUNhKb7Xq93byV332UWCDEfxuR+4D45A/SIseu2YvvLw==`.
 
+## E042 | Bounded enrollment events | 2026-12-29
+
+**Question** — Can progress or silence prevent cleanup, and can a reply be attributed to the selected user and finger? [E028](#e028--identity-and-capture-comparisons--2026-12-24) records the source revisions for the F19 result layout and pyzk comparison. [Decision 0028](decisions/0028-enrollment-events.md) sets the lab policy.
+
+**Before** — At `db646b1` the coordinator awaited one synthetic completion. Three new [tests](../lab/enrollment.test.js) failed because progress, a two-byte error and a raw success without a slot change all took the same unmatched path. A separate regression reproduced a synthetic failure for a missing target being accepted as a known failure.
+
+**After** — The [reader](../lab/capture.ts) accepted a matching report at 999 ms with a simulated 1,000 ms budget and declined it at 1,000 and 1,001 ms, even after progress at 700 ms. A result at event 64 could proceed to slot readback. A 64th progress event stopped the attempt. A silent read detached on timeout or cancellation before cleanup. The lab required review after an uncorrelated failure, an unmatched result or a missing slot change. No further capture was dispatched.
+
+**Verification** — On Windows, Node 22.23.4 passed `npm run verify` with 201 library tests, 52 lab tests, 68 package files, both TypeScript consumers and the loopback example. Node 24.11.1 also passed the 52 lab tests. Both passed all eight [independent simulator checks](SIMULATORS.md#separate-enrollment-experiments) at `7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd`. That simulator comparison covers addressing and scheduled changes. Only the synthetic lab supplied the progress and completion sequence.
+
+A separate in-memory stress check on each runtime cancelled 1,000 pending reads after zero to 63 progress events, alternating late successful results and late rejections. Across 32,020 reads per runtime each attempt started once, detached once, cancelled once and blocked another attempt. The caller retained no abort listener. No hardware, biometric data or public SDK operation was involved in the capture tests.
+
+## E043 | Enrollment interruptions | 2026-12-29
+
+**Question** — What happens if an acknowledgement is delayed, restoration stalls or the slot changes after a lost result? The earlier [capture budget](#e042--bounded-enrollment-events--2026-12-29) began after acceptance. An unresolved start exceeded a 500 ms test limit. Seven new assertions failed because the coordinator omitted the last slot observation after unknown outcomes.
+
+**Experiment** — The [recovery tests](../lab/recovery.test.js) interrupted each of ten calls from initial inspection to final verification. The [updated coordinator](decisions/0029-enrollment-recovery.md) stopped at the stalled call, recorded skipped restoration and refused another attempt. Replies at or after the simulated deadline were late even before the timer callback ran. A deferred start changed the synthetic slot after the coordinator had returned. No late cleanup ran.
+
+A separate comparison on a blocked coordinator observed an empty slot followed by an occupied one and changed settings. The original outcome remained unknown. Both the initial observation and the block survived. An ambiguous identity prevented attributing a slot. The tests use complete synthetic directories except where deliberately withholding evidence. They cannot establish freshness, persistence or device-side exclusion.
+
+## E044 | Simulator cancellation boundaries | 2026-12-29
+
+**Source** — The pinned [reply path](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L265-L307) injects latency after processing a command. The [enrollment timer](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L746-L779) belongs to one session. The timer reference clears before the asynchronous save completes.
+
+**Observed** — All twelve [loopback experiments](../scripts/test-simulator-enrollment.mjs) passed on Windows with Node 22.23.4 and 24.11.1. Four new cases extend [E028](#e028--identity-and-capture-comparisons--2026-12-24).
+
+| Condition | Observed order |
+| --- | --- |
+| 20 ms save delay and 300 ms reply latency | Storage changed before the start acknowledgement arrived |
+| 350 ms client deadline and 800 ms reply latency | The mock held a save across timeout and disconnect, then recorded it once released |
+| Original connection closed with a one-second pending timer | A new session acknowledged cancellation, then the original timer saved the slot |
+| Same session, save already in progress | Cancellation succeeded, then the released save completed |
+
+The fixture recorded only synthetic UID and finger index. Acknowledging a cancellation does not prove rollback in this simulator. These results cannot establish F18 behavior or the cause of an earlier client failure.
+
+## E045 | Enrollment frame boundaries | 2026-12-29
+
+**Question** — Does changing read boundaries alter how a synthetic enrollment is interpreted? [Decision 0030](decisions/0030-enrollment-replay.md) pins the F19 sources and explains the restricted event profile. Both clients used the [same five synthetic frames](../lab/enrollment-frames.txt). The successful sequence uses three touches, each followed by a score, then one result. That sequence is a fixture choice.
+
+**Python comparison** — The [recorder](../scripts/compare-pyzk-enrollment.py) called the installed pyzk 0.9 method on a disconnected stand-in. The `base.py` hash matched E002. Lines 1170–1263 perform separate reads and acknowledge them. The recorder raises a synthetic timeout when another read is requested after the script ends. Cleanup means the final timeout setting, event mask request, cancellation and verification calls were all recorded. No device state was inspected.
+
+| Input | Python return or stop | Recorded acknowledgements | Cleanup sequence |
+| --- | --- | --- | --- |
+| Seven separate events | True | 7 | Yes |
+| Six progress events joined, then result | Input exhausted | 2 | No |
+| All seven events joined | Input exhausted | 1 | No |
+| First score split before its last byte | Input exhausted | 8 | No |
+| Two-byte error instead of success | False | 7 | Yes |
+| Result for a different slot | True | 7 | Yes |
+| No final result | Input exhausted | 6 | No |
+
+**TypeScript comparison** — The [six replay tests](../scripts/test-enrollment-events.mjs) passed on Windows with Node 22.23.4 and 24.11.1. All 8,256 one- and two-cut partitions of the 129-byte stream produced identical observations. Five complete replays through the coordinator, including single-byte delivery, each constructed seven acknowledgements and required slot readback. Missing, mismatched and corrupt results required review. A receipt records framing in the experiment and cannot confirm the write.
+
+This compares a particular Python version with a deliberately restricted lab profile. The scripted reader does not establish how any real socket segmented the data, why a particular client failed or which messages an F18 delivers.
+
+## E046 | Start acknowledgements and aggregate counts | 2026-12-29
+
+**Scripted control and events** — The [replay](../scripts/test-enrollment-events.mjs) also fed a synthetic start response and seven events through the same packet reader. The [existing control matcher](../src/session/attempt.ts) checked the assigned session and expected reply. All 146 cut positions of the 145-byte stream, including the two ends, preserved the matching result. A refusal stopped before reading further events. Missing, mismatched and duplicate acknowledgements and events preceding acceptance all required review. These three additional tests bring the replay total to nine on both Node versions. Refusing early events is a conservative lab choice. This experiment does not send a start request.
+
+**Independent comparison** — A thirteenth [simulator check](../scripts/test-simulator-enrollment.mjs) used three separate instances of [the pinned engine](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L413-L441). Each began with the same two synthetic users and no slots occupied. The mock tracked distinct pairs of UID and slot. The three saves changed different pairs. The SDK observed the same before and after capacity reports and identical user directories across all three runs. All thirteen checks passed with Node 22.23.4 and 24.11.1 on Windows.
+
+Aggregate counts cannot identify the changed slot. A per-user, per-slot observation from an independent source remains necessary. The simulator mock knew the pair internally. No read of template contents or physical device was involved.
+
+## E047 | Sustained enrollment and final verification | 2026-12-30
+
+**Question** — Do repeated interruptions leave an active reader, trigger an extra start or silently clear review? The [in-memory stress script](../scripts/stress-enrollment.mjs) at the time cycled through ten scenarios with a fresh simulated peer for each attempt. It checks a matching result, an uncorrelated error, a lost result, cancellation, silence, refusal, a progress flood, a stalled start, failed restoration and loss of a slot change during restoration.
+
+Two concurrent Windows runs on December 29 each lasted 17,251 seconds. Both exited successfully with strict unhandled rejection handling. Each completed the ten scenarios equally often. The eight scenarios per cycle designed to require review blocked reuse. These counts reflect the chosen cases and do not estimate real-world failure rates.
+
+| Runtime | Attempts | Review required | Calls to read an event | Reader detachments |
+| --- | ---: | ---: | ---: | ---: |
+| Node 22.23.4 | 198,460 | 158,768 | 5,783,891 | 158,768 |
+| Node 24.11.1 | 198,390 | 158,712 | 5,782,848 | 158,712 |
+
+The runs began before the external observation comparison, the simulated busy-mode label change and the frame replay work. They exercised the capture and deadline code from [E042](#e042--bounded-enrollment-events--2026-12-29) and [E043](#e043--enrollment-interruptions--2026-12-29). No sockets, template data or physical devices were used in these runs.
+
+**Verification on December 30** — On Node 22 a 15-second file limit interrupted the [clock helper suite](../test/cli/clock-check.test.js) after six checks. An isolated run finished all seven in 15.77 seconds. The CLI file now has its own 45-second test budget. The helper's device deadline, per-process timeout, single-attempt behavior and the remaining SDK tests' limits are unchanged.
+
+On both Node versions, `npm run verify` passed 194 SDK tests, seven clock CLI tests, 75 lab tests and nine replay tests. Both checked the 68-file package, TypeScript consumers and bundled example. The [source-only demo](../examples/enrollment.mjs), ten UDP tests, fourteen general simulator checks and thirteen separate simulator enrollment experiments also passed on each version. A fresh stress check on the revised coordinator completed 880 attempts in 76 seconds on each runtime, including 704 cases requiring review and 22,292 event reads. The [hardware matrix](#hardware-matrix) remains unchanged.
+
+## E048 | Slot metadata and pending saves | 2026-12-30
+
+**Question** — Can a selected slot be verified without requesting template contents? The [F19 procedure](https://github.com/adrobinoga/zk-protocol/blob/abe68e85f3a0acfc53d27720af29edf79102e6e8/sections/data-user.md#L299-L320) describes a template transfer on success. The [pinned simulator](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L573-L583) also returns template data for an occupied slot. The [Standalone SDK Development Manual 2.2 Rev. A.3](https://www.scribd.com/document/873502124/ZKTeco-Standalone), p. 106, describes template output from `GetUserTmpExStr`. The installed pyzk 0.9 `get_user_template` in `base.py` lines 1016–1042 reads a chunk into a fingerprint object. Its SHA-256 matched E002. None of those operations is suitable for the lab's metadata-only check. No such read was issued.
+
+**Lab** — Six initial [tests](../lab/slots.test.js) failed with the earlier single occupancy flag. A matching event could be confirmed despite a pending save or a change to another position. [Decision 0031](decisions/0031-slot-metadata.md) now requires an independent complete inventory and explicit pending-work information. Testing all 1,024 inventories against ten selections covered 10,240 combinations. Invalid indices, duplicates, partial lists, unavailable save status and a mutated input array could not authorize a new capture or silently change the baseline.
+
+**Independent simulator** — The [instrumented mock](../scripts/test-simulator-enrollment.mjs) tracked UID and slot in its own set. Each instance had at most one start. The store could distinguish the three changes with identical capacity reports in [E046](#e046--start-acknowledgements-and-aggregate-counts--2026-12-29). While a held save was in progress, cancellation was acknowledged and the slot still appeared empty. Releasing the save made it occupied. With a timer cancelled before any save callback, the observer deliberately reported unknown pending work. Those states came from test instrumentation. The TCP client did not receive a storage snapshot.
+
+**Verification** — On Windows with Node 22.23.4 and 24.11.1, each `npm run verify` passed 194 SDK tests, seven clock CLI tests, 84 lab tests, nine replay tests, 68 package files, both TypeScript consumers and the bundled example. The source demo, ten UDP tests, fourteen general simulator checks and fifteen enrollment comparisons passed on each runtime. The updated twelve-case stress run completed 936 attempts and 24,657 event reads per runtime in 75 seconds. The 780 expected review cases on each runtime blocked another attempt. The earlier sustained runs in [E047](#e047--sustained-enrollment-and-final-verification--2026-12-30) predate this change.
+
+No F18 observation method for complete slot metadata and pending saves has been verified. No physical device or facility system was contacted.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
@@ -471,7 +563,7 @@ The [first clock check](CLOCK-CHECK.md) remains pending explicit device and oper
 | F18 | Unknown | Unverified | Preview user changes | Pending | E038 is offline only |
 | F18 | Unknown | Unverified | Create ordinary user | Pending separate approval | E033 is offline only |
 | F18 | Unknown | Unverified | Rename existing user | Pending separate approval | E035 and E040 are offline only |
-| F18 | Unknown | Unverified | Enrollment and voice | No hardware implementation | E014, E028 and E037 are offline only |
+| F18 | Unknown | Unverified | Enrollment and voice | No hardware implementation | E014, E028, E037 and E042–E048 are offline only |
 
 ## Adding evidence
 

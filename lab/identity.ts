@@ -20,7 +20,7 @@ export type UserPlan = 'invalid' | 'incomplete' | 'conflict' | 'existing' | 'vac
 /** Both keys must refer to the same unique row. Never convert a PIN to a number. */
 export function planUser(directory: Directory, target: Identity): UserPlan {
   if (!validIdentity(target)) return 'invalid';
-  if (directory.complete !== true || !Array.isArray(directory.users)) return 'incomplete';
+  if (directory?.complete !== true || !Array.isArray(directory.users)) return 'incomplete';
   let found = false;
   for (const row of directory.users) {
     if (!validIdentity(row)) return 'incomplete';

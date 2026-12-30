@@ -1,11 +1,27 @@
-import type { Target } from './enrollment.js';
+import type { Target } from './slots.js';
 import { unambiguousEnrollment, type Directory } from './identity.js';
 
 // Restricted to the F19 community result layout in E028. No template data.
-type Observation =
+export type Observation =
   | { kind: 'touch' }
   | { kind: 'score'; score: number }
   | { kind: 'result'; data: Uint8Array };
+
+/** F19 lab profile. The transport must already have checked framing and checksum. */
+export function decodeEnrollmentEvent(packet: {
+  code: number; sessionId: number; replyId: number; data: Uint8Array;
+}): Observation | undefined {
+  const { code, sessionId: event, replyId, data } = packet;
+  if (code !== 500 || replyId !== 0 || !(data instanceof Uint8Array)) return undefined;
+  if (event === 2 && data.length === 0) return { kind: 'touch' };
+  if (event === 256 && data.length === 1 && (data[0] === 0 || data[0] === 100)) {
+    return { kind: 'score', score: data[0] };
+  }
+  if (event === 8 && (data.length === 2 || data.length === 14)) {
+    return { kind: 'result', data: new Uint8Array(data) };
+  }
+  return undefined;
+}
 
 export type Assessment =
   | { kind: 'progress' }
@@ -17,7 +33,9 @@ export type Assessment =
 export function assessEnrollment(
   directory: Directory, target: Target, event: Observation,
 ): Assessment {
-  if (event.kind === 'touch' || event.kind === 'score') return { kind: 'progress' };
+  if (event.kind === 'touch' || (event.kind === 'score' && (event.score === 0 || event.score === 100))) {
+    return { kind: 'progress' };
+  }
   const unknown = { kind: 'unknown' } as const;
   if (event.kind !== 'result' || !(event.data instanceof Uint8Array)) return unknown;
   const bytes = event.data;

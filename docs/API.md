@@ -68,7 +68,7 @@ Available since `0.1.0-alpha.2`. Each accepts an optional `{ signal }` and sends
 
 Text replies must be nonblank UTF-8 terminated by NUL, with only zero padding afterwards. Control characters are rejected. For the three identity options the peer may return a bare value or echo the exact requested key followed by `=` and the value. A bare value containing `=` is ambiguous and rejected. Values and mismatched keys stay out of format errors.
 
-Capacity includes `users`, `fingerprintTemplates` and `attendanceRecords`. Each has `count`, `capacity` and `remaining`. A 92-byte reply also has `faces` with `count` and `capacity`. This field is absent on 80-byte replies. Treat the unsigned counters as raw device reports. An unfamiliar sentinel or inconsistent total is possible. Never size allocations or infer access rights from them.
+Capacity includes `users`, `fingerprintTemplates` and `attendanceRecords`. Each has `count`, `capacity` and `remaining`. A 92-byte reply also has `faces` with `count` and `capacity`. This field is absent on 80-byte replies. Treat the unsigned counters as raw device reports. An unfamiliar sentinel or inconsistent total is possible. Never size allocations or infer access rights from them. A change in the fingerprint count cannot identify the user or finger that changed.
 
 Unsupported commands can return `device-rejected` or `unexpected-code`. Invalid text and unsupported capacity lengths raise `RecordFormatError`. A payload exceeding the 1,024-byte information limit fails framing with `bad-length`.
 

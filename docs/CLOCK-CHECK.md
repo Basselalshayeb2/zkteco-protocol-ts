@@ -21,7 +21,7 @@ After approval, run `npm run check:clock -- --approved-clock-read` from the sour
 
 The read budget is five seconds. There is no key, authentication retry or second clock request. The helper attempts close before requesting the second observation so a slow operator cannot keep the session open. It prints a JSON summary that omits the endpoint, actual timestamps, raw errors and device identifiers. `elapsedMs` includes connection and read time. A close result of `returned` means the SDK close call resolved. It cannot certify receipt of EXIT on a connection that was already gone.
 
-Exit code 0 indicates a clock value inside the display interval and a successful close call. Code 1 requires review, including when a second observation is missing. Code 2 means the helper refused to connect. Never turn a nonzero result into an automatic retry. Keep the approval, model, firmware, source revision and private notes separately. The [automated rehearsals](../test/clock-check.test.js) run only on loopback.
+Exit code 0 indicates a clock value inside the display interval and a successful close call. Code 1 requires review, including when a second observation is missing. Code 2 means the helper refused to connect. Never turn a nonzero result into an automatic retry. Keep the approval, model, firmware, source revision and private notes separately. The [automated rehearsals](../test/cli/clock-check.test.js) run only on loopback.
 
 ## Observe once
 

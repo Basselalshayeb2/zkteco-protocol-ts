@@ -3,7 +3,6 @@
   "compilerOptions": {
     "rootDir": "lab",
     "outDir": "lab-dist",
-    "types": [],
     "declaration": false
   },
   "include": ["lab/**/*.ts"]
