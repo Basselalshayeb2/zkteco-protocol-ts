@@ -606,6 +606,32 @@ Both experiments ended with one row and two store writes. The last request in ea
 
 **Measurement** — The [loopback stress script](../scripts/stress-events.mjs) can inject two valid events per closing session. An initial run counted 137 acknowledgements against 138 expected when sampled immediately after local close. The final count now waits for the peer socket to close. Both Node 22.23.4 and 24.11.1 passed the 12 stream cases and the watch regression. No terminal behavior during shutdown has been established.
 
+## E054 | Sustained enrollment checks by revision | 2026-12-30
+
+**Method** — Run the [in-memory lab](EXAMPLES.md#offline-enrollment-lab) on Windows x64 under Node 22.23.4 and 24.11.1. Use `npm run stress:enrollment -- 17527` at [01354d0](https://github.com/Basselalshayeb2/zkteco-protocol-ts/commit/01354d0177b04c469e142f093a2a32f69d7335b6) and `npm run stress:enrollment -- 16854` at [9febc6f](https://github.com/Basselalshayeb2/zkteco-protocol-ts/commit/9febc6fe318fd8e1e45fc526b8a38fb9e2ec2a3e). Each run finishes its current cycle. The two revisions ran concurrently in separate processes. Rebuilding each revision reproduced all recorded input hashes.
+
+| Revision | Runtime | Elapsed seconds | Attempts | Required review | Event reads | Readers detached |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 01354d0 | Node 22 | 17,528 | 187,212 | 156,010 | 5,558,449 | 156,010 |
+| 01354d0 | Node 24 | 17,528 | 187,224 | 156,020 | 5,558,963 | 156,020 |
+| 9febc6f | Node 22 | 16,854 | 195,952 | 171,458 | 4,361,812 | 122,470 |
+| 9febc6f | Node 24 | 16,854 | 195,968 | 171,472 | 4,362,092 | 122,480 |
+
+**Coverage** — The first revision covered 12 scenarios. Only the expanded revision checked the [peer guard](decisions/0032-enrollment-exclusion.md) on every attempt and included the four [interrupted setup cases](#e050--final-inspection-after-interrupted-setup--2026-12-30). In each expanded cycle 14 of 16 attempts deliberately require review. Ten attach an event reader. The four setup interruptions, rejection and stalled start do not. All 391,920 competing calls were blocked. All 342,930 review cases remained blocked through a new coordinator.
+
+All four processes exited successfully. Scenario counts stayed equal within each run. These are scripted outcomes on disposable peers. Review counts do not estimate a failure rate on a terminal. No socket, hardware or biometric material was used.
+
+## E055 | Sustained attendance shutdown checks | 2026-12-30
+
+**Method** — At [a20c068](https://github.com/Basselalshayeb2/zkteco-protocol-ts/commit/a20c0680402d4c2d5beea423dae28087234f8307) run `npm run build` then `npm run stress:events -- 16000 50 --during-close` on Windows x64. The [loopback script](../scripts/stress-events.mjs) splits batches of eight numbered events at varying byte boundaries. Each session ends with one extra valid event before the unregistration reply and another before the EXIT reply. The script waits for the peer to close before comparing counts.
+
+| Runtime | Seconds | Connections | Delivered in order | During close | Acknowledgements | Final sockets / abort listeners |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Node 22.23.4 | 16,000 | 18 | 2,027,808 | 36 | 2,027,844 | 0 / 0 |
+| Node 24.11.1 | 16,000 | 18 | 2,027,792 | 36 | 2,027,828 | 0 / 0 |
+
+Both processes exited successfully. The difference between acknowledgements and deliveries was exactly two per session, as expected from [0033](decisions/0033-live-event-shutdown.md). This shows why an application cannot use transport acknowledgement totals as a count of received scans. [E053](#e053--live-event-validation-during-shutdown--2026-12-30) covers malformed frames separately. These runs exercised valid events and default acknowledgement mode on loopback. They cannot establish firmware behavior or application persistence.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
@@ -616,11 +642,11 @@ The [first clock check](CLOCK-CHECK.md) remains pending explicit device and oper
 | F18 | Unknown | Unverified | Read device information | Pending | E024 is offline only |
 | F18 | Unknown | Unverified | Connection authentication | Pending | E025 is offline only |
 | F18 | Unknown | Unverified | Read users and attendance | Pending | E012 is synthetic only |
-| F18 | Unknown | Unverified | Live attendance | Pending | E013, E020, E022, E027, E040 and E053 are offline only |
+| F18 | Unknown | Unverified | Live attendance | Pending | E013, E020, E022, E027, E040, E053 and E055 are offline only |
 | F18 | Unknown | Unverified | Preview user changes | Pending | E038 is offline only |
 | F18 | Unknown | Unverified | Create ordinary user | Pending separate approval | E033, E051 and E052 are offline only |
 | F18 | Unknown | Unverified | Rename existing user | Pending separate approval | E035, E040, E051 and E052 are offline only |
-| F18 | Unknown | Unverified | Enrollment and voice | No hardware implementation | E014, E028, E037 and E042–E050 are offline only |
+| F18 | Unknown | Unverified | Enrollment and voice | No hardware implementation | E014, E028, E037, E042–E050 and E054 are offline only |
 
 ## Adding evidence
 
