@@ -76,18 +76,22 @@ try {
   const output = node([join('node_modules', pkg.name, 'examples', 'loopback.mjs')]);
   assert.match(output, /year: 2000, month: 3, day: 1, hour: 1, minute: 2, second: 3/);
   console.log(`Verified ${expected.length} packed files, both TypeScript consumers and the loopback example.`);
-  const tests = [];
+  // Exercise public entry points from the installed archive. Tests that import
+  // internal modules stay in the source suite.
+  const tests = ['test/events.test.js', 'test/watch-attendance.test.js'];
+  const fixtures = ['loopback', 'peer-packet', 'session'];
   if (options.has('--create-user')) tests.push('test/user-write.test.js', 'test/writes/create-user.test.js');
   if (options.has('--rename-user')) tests.push('test/rename-user.test.js', 'test/writes/rename-user.test.js');
-  if (tests.length) {
+  if (options.size) {
     tests.push('test/user-preview.test.js');
-    const fixtures = ['loopback', 'peer-packet', 'records'].map(name => `test/fixtures/${name}.js`);
-    for (const file of [...tests, ...fixtures]) {
-      mkdirSync(dirname(join(consumer, file)), { recursive: true });
-      copyFileSync(file, join(consumer, file));
-    }
-    process.stdout.write(node(['--test', '--test-timeout=15000', ...tests]));
+    fixtures.push('records');
   }
+  for (const file of [...tests, ...fixtures.map(name => `test/fixtures/${name}.js`)]) {
+    const target = join(consumer, file);
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(file, target);
+  }
+  process.stdout.write(node(['--test', '--test-timeout=15000', ...tests]));
 } finally {
   if (dirname(consumer) !== temp || !basename(consumer).startsWith('zk-consumer-')) {
     throw new Error('Unexpected temporary consumer directory');

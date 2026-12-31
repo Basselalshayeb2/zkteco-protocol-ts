@@ -3,7 +3,6 @@ import { getEventListeners, once } from 'node:events';
 import { test } from 'node:test';
 import { AttendanceStream, InvalidDeviceTimeError, RecordFormatError } from 'zkteco-protocol-ts';
 import { decodeAttendanceEvent } from 'zkteco-protocol-ts/core';
-import { EventReader } from '../dist/session/event-reader.js';
 import { loopback } from './fixtures/loopback.js';
 import { peerPacket } from './fixtures/peer-packet.js';
 import { wire } from './fixtures/session.js';
@@ -182,13 +181,6 @@ test('invalid stream options are rejected before connecting', async t => {
 
 test('an array must not pass layout validation by implicit string conversion', () => {
   assert.throws(() => decodeAttendanceEvent(Buffer.alloc(12), ['event12']), RecordFormatError);
-});
-
-test('ACK backpressure stops processing the rest of the batch', () => {
-  let delivered = 0;
-  const reader = new EventReader(0x1234, () => delivered++, () => false, assert.fail);
-  assert.throws(() => reader.receive(Buffer.concat([event, other])), { code: 'backpressure' });
-  assert.equal(delivered, 1);
 });
 
 for (const [label, command, reply] of [

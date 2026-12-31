@@ -632,6 +632,16 @@ All four processes exited successfully. Scenario counts stayed equal within each
 
 Both processes exited successfully. The difference between acknowledgements and deliveries was exactly two per session, as expected from [0033](decisions/0033-live-event-shutdown.md). This shows why an application cannot use transport acknowledgement totals as a count of received scans. [E053](#e053--live-event-validation-during-shutdown--2026-12-30) covers malformed frames separately. These runs exercised valid events and default acknowledgement mode on loopback. They cannot establish firmware behavior or application persistence.
 
+## E056 | Installed attendance regressions | 2027-01-01
+
+**Question** — Can the installed archive detect the shutdown problem from [E053](#e053--live-event-validation-during-shutdown--2026-12-30) through its public exports alone?
+
+**Method** — The [package check](../scripts/check-package.mjs) installs the local archive in a temporary consumer. Copy the [stream](../test/events.test.js) and [watch](../test/watch-attendance.test.js) tests and their synthetic loopback fixtures into that consumer. They import the installed SDK and core by package name. Keep the [internal backpressure assertion](../test/event-reader.test.js) in the source suite because it needs direct access to the internal event reader. Neither the tests nor fixtures ship in the archive.
+
+**Negative control** — Build and pack [9db14c3](https://github.com/Basselalshayeb2/zkteco-protocol-ts/commit/9db14c3cc24c9aa126f4d9d55ce5008e220eac90) in an isolated directory and run the current 50 public tests against that installation. On both Windows x64 runtimes, 41 passed and exactly nine failed. The failures were the eight malformed event cases during unregistration or EXIT, plus watch cleanup after a malformed event. This comparison used a local build of the older commit. It made no registry requests.
+
+**Current result** — With the SDK fix from [a20c068](https://github.com/Basselalshayeb2/zkteco-protocol-ts/commit/a20c0680402d4c2d5beea423dae28087234f8307), Node 22.23.4 and 24.11.1 each passed all 50 installed attendance checks under `npm run verify`. The separate `npm run verify:users` installation passed 107 checks per runtime, including the same 50 and 57 user checks. Both installations retained 68 archive files, both TypeScript consumers and the clock demo. No version was published. These are local loopback results.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
@@ -642,7 +652,7 @@ The [first clock check](CLOCK-CHECK.md) remains pending explicit device and oper
 | F18 | Unknown | Unverified | Read device information | Pending | E024 is offline only |
 | F18 | Unknown | Unverified | Connection authentication | Pending | E025 is offline only |
 | F18 | Unknown | Unverified | Read users and attendance | Pending | E012 is synthetic only |
-| F18 | Unknown | Unverified | Live attendance | Pending | E013, E020, E022, E027, E040, E053 and E055 are offline only |
+| F18 | Unknown | Unverified | Live attendance | Pending | E013, E020, E022, E027, E040, E053, E055 and E056 are offline only |
 | F18 | Unknown | Unverified | Preview user changes | Pending | E038 is offline only |
 | F18 | Unknown | Unverified | Create ordinary user | Pending separate approval | E033, E051 and E052 are offline only |
 | F18 | Unknown | Unverified | Rename existing user | Pending separate approval | E035, E040, E051 and E052 are offline only |
