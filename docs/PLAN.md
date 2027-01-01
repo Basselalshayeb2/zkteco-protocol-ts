@@ -8,7 +8,7 @@ Work in small increments. End each milestone with a reproducible result and a sh
 
 ### Offline completion before device validation
 
-Use the [readiness checklist](HARDWARE-READINESS.md) to reproduce the offline work and choose the first approved trial. The local source adds layout inspection and indexed voice playback after the published alpha. The independent enrollment coordinator and UDP driver remain test-only.
+Use the [readiness checklist](HARDWARE-READINESS.md) to reproduce the [offline checks](EVIDENCE.md#e063--pre-hardware-verification--2027-01-01) and choose the first approved trial. The local source adds layout inspection and indexed voice playback after the published alpha. The independent enrollment coordinator and UDP driver remain test-only.
 
 The [compatibility procedure](COMPATIBILITY.md) covers individual reads and a bounded live observation. [Decision 0034](decisions/0034-compatibility-diagnostics.md) specifies how independent counts constrain a layout candidate. [E059](EVIDENCE.md#e059--count-based-layout-inspection-and-redacted-reports--2027-01-01) records the first comparison. Keep explicit field verification and device claims separate.
 

@@ -698,6 +698,24 @@ The [TCP checks](../test/layout.test.js) stopped on changed or inconsistent coun
 
 **Limits** — The clock profile permits 8–12 bytes including the header. No experiment established a safe delay before operating-system port reuse, uniqueness of firmware-assigned sessions, support for bulk datagrams or a need for UDP on the target. [E061](#e061--coordinated-enrollment-with-a-simulator-store--2027-01-01) shows a transport-specific identity difference in pyzk. Keep transport selection explicit and the SDK TCP-only.
 
+## E063 | Pre-hardware verification | 2027-01-01
+
+**Scope** — Windows, Node 22.23.4 and 24.11.1. Tested source and package inputs recorded in 2d86a55, including layout inspection (5cc0484), indexed voice (955c59d), coordinated enrollment (4e48001) and UDP (af08553). All counts below are per runtime. Installed suites overlap. No remote CI run or release is implied.
+
+| Check | Result on each runtime |
+| --- | --- |
+| `npm run verify` | 215 library, 13 CLI, 94 lab, 9 replay and 58 installed tests passed |
+| `npm run verify:users` and `npm run verify:voice` | 115 and 66 installed tests passed, including their common 58 cases |
+| Installed archive | 70 expected files, both TypeScript consumers compiled, loopback demo passed |
+| [Pinned simulator](SIMULATORS.md) at 7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd | 15 general, 22 enrollment, 16 user and 2 voice tests passed |
+| `npm run test:udp` | 15 loopback cases passed |
+| `scripts/stress-reads.mjs`, `scripts/stress-recovery.mjs` | 65,666 commands, 127 ranges, two releases, 100,000 attendance rows and 58,254 users. Both 100 consecutive interruptions and 600 fresh subscriptions passed |
+| `scripts/stress-enrollment.mjs 8` | 112 synthetic attempts across 16 scenarios, 98 reviews, 700 reads and 70 detachments |
+
+Two short `scripts/stress-events.mjs 2 5` runs per runtime exercised ordinary delivery and `--during-close`. Node 22 delivered 2,456 and 2,424 events. Node 24 delivered 2,544 and 2,536. Each shutdown run acknowledged eight additional events. Final socket and abort listener counts were zero. These are regression checks. See E055 for sustained runs.
+
+Clock, information, attendance, recovery, preview, user write, voice and enrollment examples ran on synthetic peers. The Python comparisons in E060 and E061 ran disconnected. The [device checklist](HARDWARE-READINESS.md) separates reproducible local outcomes from questions that require an authorized terminal.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
