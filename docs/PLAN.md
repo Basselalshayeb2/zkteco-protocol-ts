@@ -118,7 +118,7 @@ The [source repository](https://github.com/Basselalshayeb2/zkteco-protocol-ts) i
 
 ## UDP feasibility | offline only
 
-The [datagram experiment](decisions/0022-udp-experiment.md) tests clock framing and loss on loopback. Keep the public SDK TCP-only until a real device need and matching response behavior are established.
+The [datagram experiment](decisions/0022-udp-experiment.md) tests clock framing and loss on loopback. [E062](EVIDENCE.md#e062--udp-cancellation-and-delayed-answers--2027-01-01) adds cancellation, reply ID reuse and deadline checks. Keep the public SDK TCP-only until a real device need and matching response behavior are established.
 
 ## 7. Device validation | deferred
 

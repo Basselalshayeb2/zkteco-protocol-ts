@@ -692,6 +692,12 @@ The [TCP checks](../test/layout.test.js) stopped on changed or inconsistent coun
 
 **Limits** — The lab supplies the result frames, bookkeeping for mode and mask, and independent store visibility. No firmware event or real slot data was observed. See [decision 0036](decisions/0036-coordinated-enrollment.md).
 
+## E062 | UDP cancellation and delayed answers | 2027-01-01
+
+**Loopback only** — All 15 [datagram tests](../scripts/test-udp.mjs) passed. The driver now enforces the one-exchange policy in [decision 0022](decisions/0022-udp-experiment.md). It refuses concurrent use, session changes, equal or decreasing reply IDs and wrap on one socket. A pre-aborted request sent no datagram. In the delayed-reply case the server triggered cancellation before answering. A separate observer received the valid matching bytes after cancellation, while the driver removed its listeners and refused another send. Repeated unrelated traffic every 5 ms could not renew a 250 ms budget.
+
+**Limits** — The clock profile permits 8–12 bytes including the header. No experiment established a safe delay before operating-system port reuse, uniqueness of firmware-assigned sessions, support for bulk datagrams or a need for UDP on the target. [E061](#e061--coordinated-enrollment-with-a-simulator-store--2027-01-01) shows a transport-specific identity difference in pyzk. Keep transport selection explicit and the SDK TCP-only.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.

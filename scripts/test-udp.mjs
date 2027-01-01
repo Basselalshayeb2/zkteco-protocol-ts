@@ -1,7 +1,7 @@
 // Offline datagram experiment. No external endpoint or transport selection in the SDK.
 import assert from 'node:assert/strict';
 import { createSocket } from 'node:dgram';
-import { once } from 'node:events';
+import { addAbortListener, getEventListeners, once } from 'node:events';
 import { test } from 'node:test';
 import { decodeDeviceTime, decodePacket, encodePacket } from 'zkteco-protocol-ts/core';
 import { wire } from '../test/fixtures/session.js';
@@ -33,36 +33,63 @@ async function pair(t, respond) {
 
 // Local policy for this experiment. Ignore unrelated IDs, never join datagrams,
 // never extend a deadline for incoming traffic and never replay a request.
-function exchange(client, code, sessionId, replyId, budget = 2000) {
+const sockets = new WeakMap();
+async function exchange(client, code, sessionId, replyId, budget = 2000, signal) {
+  signal?.throwIfAborted();
+  const previous = sockets.get(client);
+  if (previous?.pending) throw new Error('busy');
+  if (previous?.retired) throw new Error('retired');
+  // One session per socket. Do not wrap at 65535 or recycle IDs after a timeout.
+  if (previous && (code === 1000 || replyId <= previous.replyId || sessionId !== previous.sessionId)) {
+    throw new Error('fresh-socket-required');
+  }
   const deadline = performance.now() + budget;
   const request = encodePacket({ code, sessionId, replyId, data: new Uint8Array() });
-  return new Promise((resolve, reject) => {
-    const timeout = () => fail(new Error('timeout'));
-    const timer = setTimeout(timeout, budget);
-    function done() {
-      clearTimeout(timer);
-      client.off('message', receive);
-      client.off('error', fail);
-    }
-    function fail(error) {
-      done();
-      reject(error);
-    }
-    function receive(message) {
-      if (performance.now() >= deadline) return timeout();
-      const result = decodePacket(message);
-      if (result.status !== 'valid') return fail(new Error(result.reason));
-      const { packet } = result;
-      if (packet.replyId !== replyId || (code !== 1000 && packet.sessionId !== sessionId)) return;
-      if (packet.code !== 2000) return fail(new Error('refused'));
-      if (packet.data.length !== (code === 201 ? 4 : 0)) return fail(new Error('bad-payload'));
-      done();
-      resolve(packet);
-    }
-    client.once('error', fail);
-    client.on('message', receive);
-    client.send(request, error => { if (error) fail(error); });
-  });
+  const state = { pending: true, retired: false, replyId, sessionId };
+  sockets.set(client, state);
+  try {
+    const packet = await new Promise((resolve, reject) => {
+      const timeout = () => fail(new Error('timeout'));
+      const timer = setTimeout(timeout, budget);
+      const abort = signal && addAbortListener(signal, () => fail(signal.reason));
+      function done() {
+        clearTimeout(timer);
+        abort?.[Symbol.dispose]();
+        client.off('message', receive);
+        client.off('error', fail);
+      }
+      function fail(error) {
+        done();
+        reject(error);
+      }
+      function receive(message) {
+        if (performance.now() >= deadline) return timeout();
+        const result = decodePacket(message);
+        if (result.status !== 'valid') return fail(new Error(result.reason));
+        const { packet } = result;
+        if (packet.replyId !== replyId || (code !== 1000 && packet.sessionId !== sessionId)) return;
+        if (packet.code !== 2000) return fail(new Error('refused'));
+        if (packet.data.length !== (code === 201 ? 4 : 0)) return fail(new Error('bad-payload'));
+        done();
+        resolve(packet);
+      }
+      client.once('error', fail);
+      client.on('message', receive);
+      try {
+        client.send(request, error => { if (error) fail(error); });
+      } catch (error) {
+        fail(error);
+      }
+    });
+    state.sessionId = packet.sessionId;
+    state.retired = code === 1001;
+    return packet;
+  } catch (error) {
+    state.retired = true;
+    throw error;
+  } finally {
+    state.pending = false;
+  }
 }
 
 test('one inner packet per datagram through CONNECT, GET_TIME and EXIT', async t => {
@@ -136,3 +163,66 @@ for (const [label, datagrams, reason] of [
     assert.equal(client.listenerCount('message'), 0);
   });
 }
+
+test('overlap, reusing an ID or switching sessions cannot send a second request', async t => {
+  const { client, requests } = await pair(t, (_, send) => send(inner('ack')));
+  const first = exchange(client, 201, 0x1234, 1);
+  await assert.rejects(exchange(client, 201, 0x1234, 2), /busy/);
+  await first;
+  for (const args of [[201, 0x1234, 1], [201, 0x1234, 0], [1000, 0, 2], [201, 42, 2]]) {
+    await assert.rejects(exchange(client, ...args), /fresh-socket-required/);
+  }
+  assert.deepEqual(requests, [inner('time')]);
+});
+
+test('clock replies cannot be distinguished by ID after wrap, so a new socket is required', async t => {
+  const last = encodePacket({ code: 2000, sessionId: 0x1234, replyId: 65535, data: new Uint8Array(4) });
+  const { client, requests } = await pair(t, (_, send) => send(last));
+  await exchange(client, 201, 0x1234, 65535);
+  await assert.rejects(exchange(client, 201, 0x1234, 0), /fresh-socket-required/);
+  assert.equal(requests.length, 1);
+});
+
+test('pre-dispatch cancellation leaves the socket available and EXIT retires it', async t => {
+  const { client, requests } = await pair(t, (_, send) => send(inner('bye')));
+  await assert.rejects(exchange(client, 201, 0x1234, 1, 2000, AbortSignal.abort()), { name: 'AbortError' });
+  const controller = new AbortController();
+  await exchange(client, 1001, 0x1234, 2, 2000, controller.signal);
+  assert.equal(getEventListeners(controller.signal, 'abort').length, 0);
+  await assert.rejects(exchange(client, 201, 0x1234, 3), /retired/);
+  assert.deepEqual(requests, [inner('exit')]);
+});
+
+test('a late matching response after cancellation cannot revive a socket', async t => {
+  const controller = new AbortController();
+  const { client, requests } = await pair(t, (_, send) => {
+    controller.abort();
+    send(inner('ack'));
+  });
+  const late = once(client, 'message');
+  await assert.rejects(exchange(client, 201, 0x1234, 1, 2000, controller.signal), { name: 'AbortError' });
+  const [delayed] = await late;
+  assert.deepEqual(delayed, inner('ack'));
+  await assert.rejects(exchange(client, 201, 0x1234, 2), /retired/);
+  assert.deepEqual(requests, [inner('time')]);
+  assert.equal(client.listenerCount('message'), 0);
+  assert.equal(client.listenerCount('error'), 0);
+  assert.equal(getEventListeners(controller.signal, 'abort').length, 0);
+});
+
+test('unrelated traffic cannot renew the clock deadline', async t => {
+  let interval;
+  const { client, requests } = await pair(t, (_, send) => {
+    interval = setInterval(() => send(inner('ack2')), 5);
+  });
+  const controller = new AbortController();
+  try {
+    await assert.rejects(exchange(client, 201, 0x1234, 1, 250, controller.signal), /timeout/);
+    await assert.rejects(exchange(client, 201, 0x1234, 2), /retired/);
+    assert.deepEqual(requests, [inner('time')]);
+    assert.equal(getEventListeners(controller.signal, 'abort').length, 0);
+    assert.equal(client.listenerCount('message'), 0);
+  } finally {
+    clearInterval(interval);
+  }
+});
