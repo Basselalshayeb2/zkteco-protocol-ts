@@ -10,11 +10,13 @@
 
 Tested with local peers and an independent simulator. Physical terminal compatibility is unverified, including the F18. Biometric enrollment remains outside the SDK.
 
-**User management in `0.2.0-alpha.0`** includes [read-only previews](docs/API.md#preview-a-user-change) and experimental [creation](docs/API.md#create-an-ordinary-user) and [rename](docs/API.md#rename-an-existing-user). Each write requires a separate opt-in. Use only a disposable test peer with a single writer. A rename retransmits the full user record, including credential fields, over unencrypted TCP. The [pinned simulator](docs/SIMULATORS.md#separate-user-rename-checks) can clear unrelated roles on refresh. Run `npm run demo:preview-users` from source to check a synthetic change without enabling writes.
+**Live attendance in `0.2.0-alpha.1`** validates events while a subscription is closing. Await `close()` and handle `unexpected-event` if a malformed event arrives before the unregistration or EXIT reply. [See the shutdown behavior](docs/API.md#listen-for-events).
+
+**User management since `0.2.0-alpha.0`** includes [read-only previews](docs/API.md#preview-a-user-change) and experimental [creation](docs/API.md#create-an-ordinary-user) and [rename](docs/API.md#rename-an-existing-user). Each write requires a separate opt-in. Use only a disposable test peer with a single writer. A rename retransmits the full user record, including credential fields, over unencrypted TCP. The [pinned simulator](docs/SIMULATORS.md#separate-user-rename-checks) can clear unrelated roles on refresh. Run `npm run demo:preview-users` from source to check a synthetic change without enabling writes.
 
 ## Install the alpha
 
-Install the [npm alpha](https://www.npmjs.com/package/zkteco-protocol-ts/v/0.2.0-alpha.0) in a Node.js project and run its bundled example without hardware.
+Install the [npm alpha](https://www.npmjs.com/package/zkteco-protocol-ts) in a Node.js project and run its bundled example without hardware.
 
 ```sh
 npm install zkteco-protocol-ts@alpha

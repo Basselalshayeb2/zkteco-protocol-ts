@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-alpha.1 - 2027-01-01
+
+- Fixed live attendance shutdown. A malformed attendance payload received before an unregistration or EXIT reply now fails `close()` with `unexpected-event`. The client sends no success acknowledgement for that event. This applies to `AttendanceStream` and `AttendanceWatch`.
+- Valid events already in flight are still discarded during close. The selected `eventAck` policy still applies. No public type, default or entry point changed.
+- Added installed-package attendance checks and a source-only `npm run demo:review-user` example for a lost write reply. Fingerprint enrollment remains in the offline lab.
+
 ## [0.2.0-alpha.0](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.2.0-alpha.0) - 2026-12-29
 
 - Added read-only `previewUserCreation()` and `previewUserRename()` with an aggregate warning for nonzero user flags. Previews never enable writes. The SDK repeats the checks before dispatch.

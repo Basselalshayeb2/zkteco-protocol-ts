@@ -642,6 +642,16 @@ Both processes exited successfully. The difference between acknowledgements and 
 
 **Current result** — With the SDK fix from [a20c068](https://github.com/Basselalshayeb2/zkteco-protocol-ts/commit/a20c0680402d4c2d5beea423dae28087234f8307), Node 22.23.4 and 24.11.1 each passed all 50 installed attendance checks under `npm run verify`. The separate `npm run verify:users` installation passed 107 checks per runtime, including the same 50 and 57 user checks. Both installations retained 68 archive files, both TypeScript consumers and the clock demo. No version was published. These are local loopback results.
 
+## E057 | Attendance shutdown release candidate | 2027-01-01
+
+**Scope** — Rehearse `0.2.0-alpha.1` with the [shutdown fix](#e053--live-event-validation-during-shutdown--2026-12-30) and [installed attendance checks](#e056--installed-attendance-regressions--2027-01-01). The source manifest remains private. Remove only the private flag in a separate package copy, then pack with lifecycle scripts disabled. The npm dry run used public access and the `alpha` tag.
+
+**Archive comparison** — The 39,177-byte candidate has SHA-256 `a24da273003d78e02a7ce024287026421208c457fcf1979cec94cab734f723df`. Compare the extracted files with the [verified previous archive](#e041--user-management-prerelease--2026-12-29). All 68 paths and all 31 TypeScript declaration files match. Only `dist/sdk/attendance-stream.js`, the manifest, README and API guide changed. The export map, Node minimum and dependency lists are unchanged.
+
+**Rehearsal** — On Windows x64, install the candidate in a fresh temporary project and in another project after installing the exact previous archive. Repeat on Node 22.23.4 and 24.11.1. All four installations matched the 68 staging files byte for byte. Each passed the clock demo, 107 installed tests and 16 user simulator experiments. The 107 include the 50 public attendance checks.
+
+Both runtimes also passed 207 library tests, seven CLI tests, 92 lab tests, nine enrollment replays, ten UDP tests, 14 general simulator comparisons and 16 enrollment simulator experiments. The [enrollment demo](EXAMPLES.md#offline-enrollment-lab) ran on both. All checks used local disposable peers or synthetic data. Physical terminal support remains unverified.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.

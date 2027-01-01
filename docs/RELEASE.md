@@ -1,5 +1,15 @@
 # Release status and verification
 
+## 0.2.0-alpha.1 live attendance shutdown
+
+The [candidate verification](EVIDENCE.md#e057--attendance-shutdown-release-candidate--2027-01-01) covers clean installations and upgrades on Node 22 and 24.
+
+**Upgrade from `0.2.0-alpha.0`.** There are no changes to method signatures, exports, runtime dependencies or the Node.js 22 minimum. Await `close()` on both `AttendanceStream` and `AttendanceWatch`. Also handle errors when breaking out of a `for await` loop because that path closes the subscription.
+
+If a malformed attendance payload arrives while the SDK waits for unregistration or EXIT, shutdown now rejects with `unexpected-event` and sends no event acknowledgement. Earlier builds could return success for that sequence. Treat the interruption as a possible gap. Avoid automatically restarting a watch after a protocol error. A valid event arriving during close can still receive a transport acknowledgement without reaching your application.
+
+See [the shutdown decision](decisions/0033-live-event-shutdown.md), [loopback evidence](EVIDENCE.md#e053--live-event-validation-during-shutdown--2026-12-30) and [installed-package regression check](EVIDENCE.md#e056--installed-attendance-regressions--2027-01-01). The SDK remains experimental. Enrollment stays in the source-only lab. No physical device compatibility has been verified.
+
 ## 0.2.0-alpha.0 user management preview
 
 The [GitHub prerelease](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.2.0-alpha.0) includes read-only previews and separately enabled experimental creation and rename. The earlier `0.1.0-alpha.3` remains available for read-only consumers. Enrollment remains a separate simulation. No F18 operation has been verified.

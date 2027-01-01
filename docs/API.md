@@ -225,7 +225,7 @@ Capacity defaults to 64 and accepts 1 through 4096 queued events. An interruptio
 
 **Live acknowledgements.** Since `0.1.0-alpha.1`, `eventAck` defaults to `'send'`, preserving the behavior of `0.1.0-alpha.0`. Set `eventAck: 'omit'` only for a peer known to reject live event ACKs. A peer requiring them may stop sending or repeat events. Other values reject with `TypeError` before connecting. The option affects only this subscription's per-event writes. Registration, shutdown and unexpected control reply checks remain active. There is no automatic mode switch.
 
-**On the development branch after `0.2.0-alpha.0`**, the SDK checks layout and calendar fields even while waiting for unregistration or EXIT. An invalid event before the pending reply fails close with `unexpected-event` and receives no success acknowledgement. Earlier releases could acknowledge these malformed events during close.
+**Since `0.2.0-alpha.1`**, the SDK checks layout and calendar fields even while waiting for unregistration or EXIT. An event with the wrong payload size or an invalid date before the pending reply fails close with `unexpected-event` and receives no success acknowledgement. Earlier releases could acknowledge these malformed events during close.
 
 ## Recover live attendance
 
