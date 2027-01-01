@@ -652,6 +652,14 @@ Both processes exited successfully. The difference between acknowledgements and 
 
 Both runtimes also passed 207 library tests, seven CLI tests, 92 lab tests, nine enrollment replays, ten UDP tests, 14 general simulator comparisons and 16 enrollment simulator experiments. The [enrollment demo](EXAMPLES.md#offline-enrollment-lab) ran on both. All checks used local disposable peers or synthetic data. Physical terminal support remains unverified.
 
+## E058 | Attendance shutdown prerelease | 2027-01-01
+
+[Commit a9fb75e](https://github.com/Basselalshayeb2/zkteco-protocol-ts/commit/a9fb75e9db311e9141ad75aa804dcc9f86cb6f5a) passed the [main checks](https://github.com/Basselalshayeb2/zkteco-protocol-ts/actions/runs/53061351070) and [separate opt-in run](https://github.com/Basselalshayeb2/zkteco-protocol-ts/actions/runs/53061387377). The [tag checks](https://github.com/Basselalshayeb2/zkteco-protocol-ts/actions/runs/53144489393) and [opt-in tag checks](https://github.com/Basselalshayeb2/zkteco-protocol-ts/actions/runs/53144528217) passed on Windows and Ubuntu, each with Node 22 and 24. The default runs skipped synthetic user writes. The separate runs included them on all four combinations.
+
+**GitHub** — Rebuilding from the tagged source reproduced the exact [candidate](#e057--attendance-shutdown-release-candidate--2027-01-01). Anonymous downloads of the [archive](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/download/v0.2.0-alpha.1/zkteco-protocol-ts-0.2.0-alpha.1.tgz) and [checksums](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/download/v0.2.0-alpha.1/SHA256SUMS.txt) matched the staged files. The archive is 39,177 bytes with SHA-256 `a24da273003d78e02a7ce024287026421208c457fcf1979cec94cab734f723df`. Fresh installations from the GitHub URL on Windows x64 with Node 22.23.4 and 24.11.1 each matched all 68 files. The clock demo, 107 installed tests and 16 user simulator experiments passed on each runtime. No physical terminal was involved.
+
+**npm** — The [npm release](https://www.npmjs.com/package/zkteco-protocol-ts/v/0.2.0-alpha.1) moved `alpha` to `0.2.0-alpha.1` and left `latest` at `0.1.0-alpha.0`. The first install saw a cached 404 for the tarball after the version appeared in the registry. After that entry expired, the standard registry URL returned the same archive as GitHub. Its SHA-256 matched the value above and its SHA-512 matched the registry integrity value `sha512-Vc/nec7DvjKsYoL2I0mlfxzGrzNhJm/5rSkMVfofmATAzCDf3VAFnf6ZRoQXNmZKevXL9eutSXKvneVqwgOPcA==`. With separate empty caches, Node 22.23.4 installed `zkteco-protocol-ts@alpha` and Node 24.11.1 installed `zkteco-protocol-ts@0.2.0-alpha.1`. Both installations matched all 68 files, ran the clock example and passed 107 installed tests and 16 user simulator comparisons.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.

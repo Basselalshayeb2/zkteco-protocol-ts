@@ -4,7 +4,7 @@ Work in small increments. End each milestone with a reproducible result and a sh
 
 ## Public SDK roadmap
 
-**[0.2.0-alpha.1](RELEASE.md) — live attendance shutdown fix.** Validate the installed archive on Node 22 and 24, including the upgrade from [0.2.0-alpha.0](EVIDENCE.md#e041--user-management-prerelease--2026-12-29). Later versions are planning targets. Each release needs a separate review and publication decision.
+**[0.2.0-alpha.1 published](RELEASE.md) — live attendance shutdown fix.** [Release verification](EVIDENCE.md#e058--attendance-shutdown-prerelease--2027-01-01) covers the GitHub and npm archives. The [candidate checks](EVIDENCE.md#e057--attendance-shutdown-release-candidate--2027-01-01) include upgrades from 0.2.0-alpha.0 on Node 22 and 24. Later versions are planning targets. Each release needs a separate review and publication decision.
 
 ### 0.2.0-alpha.0 user management | published
 

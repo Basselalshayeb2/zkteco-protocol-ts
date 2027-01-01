@@ -2,6 +2,10 @@
 
 ## 0.2.0-alpha.1 live attendance shutdown
 
+The [GitHub prerelease](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.2.0-alpha.1) includes the verified archive and checksum. Install the exact archive with `npm install https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/download/v0.2.0-alpha.1/zkteco-protocol-ts-0.2.0-alpha.1.tgz`. Its SHA-256 is `a24da273003d78e02a7ce024287026421208c457fcf1979cec94cab734f723df`. See the [release checks](EVIDENCE.md#e058--attendance-shutdown-prerelease--2027-01-01).
+
+Install the [npm release](https://www.npmjs.com/package/zkteco-protocol-ts/v/0.2.0-alpha.1) with `npm install zkteco-protocol-ts@0.2.0-alpha.1`. At publication `alpha` selected this version and `latest` stayed on `0.1.0-alpha.0`. The npm and GitHub archives have identical SHA-256 digests.
+
 The [candidate verification](EVIDENCE.md#e057--attendance-shutdown-release-candidate--2027-01-01) covers clean installations and upgrades on Node 22 and 24.
 
 **Upgrade from `0.2.0-alpha.0`.** There are no changes to method signatures, exports, runtime dependencies or the Node.js 22 minimum. Await `close()` on both `AttendanceStream` and `AttendanceWatch`. Also handle errors when breaking out of a `for await` loop because that path closes the subscription.

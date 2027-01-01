@@ -16,7 +16,7 @@ Tested with local peers and an independent simulator. Physical terminal compatib
 
 ## Install the alpha
 
-Install the [npm alpha](https://www.npmjs.com/package/zkteco-protocol-ts) in a Node.js project and run its bundled example without hardware.
+Install the [npm alpha](https://www.npmjs.com/package/zkteco-protocol-ts/v/0.2.0-alpha.1) in a Node.js project and run its bundled example without hardware.
 
 ```sh
 npm install zkteco-protocol-ts@alpha
