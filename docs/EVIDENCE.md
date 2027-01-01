@@ -660,6 +660,14 @@ Both runtimes also passed 207 library tests, seven CLI tests, 92 lab tests, nine
 
 **npm** — The [npm release](https://www.npmjs.com/package/zkteco-protocol-ts/v/0.2.0-alpha.1) moved `alpha` to `0.2.0-alpha.1` and left `latest` at `0.1.0-alpha.0`. The first install saw a cached 404 for the tarball after the version appeared in the registry. After that entry expired, the standard registry URL returned the same archive as GitHub. Its SHA-256 matched the value above and its SHA-512 matched the registry integrity value `sha512-Vc/nec7DvjKsYoL2I0mlfxzGrzNhJm/5rSkMVfofmATAzCDf3VAFnf6ZRoQXNmZKevXL9eutSXKvneVqwgOPcA==`. With separate empty caches, Node 22.23.4 installed `zkteco-protocol-ts@alpha` and Node 24.11.1 installed `zkteco-protocol-ts@0.2.0-alpha.1`. Both installations matched all 68 files, ran the clock example and passed 107 installed tests and 16 user simulator comparisons.
 
+## E059 | Count-based layout inspection and redacted reports | 2027-01-01
+
+**Question** — How much can we learn about the layout without guessing or printing a record?
+
+The [supported layouts](decisions/0012-records-and-transfers.md) and [capacity fields](decisions/0018-device-info.md) supply independent inputs. In [synthetic tests](../test/layout.test.js), the same 80 bytes suggest three different attendance layouts with counts 2, 5 and 10. The same 504 user bytes suggest 72-byte rows with count 7 or 28-byte rows with count 18. Even deliberately invalid row contents can produce a candidate. The [width check](decisions/0034-compatibility-diagnostics.md) establishes no field meanings.
+
+The [TCP checks](../test/layout.test.js) stopped on changed or inconsistent counts, skipped transfers for empty or excessive counts, released the buffered dataset before checking again and sent no retry on cancellation. The [pinned peer](SIMULATORS.md) with one synthetic row per dataset returned candidates `user72` and `attendance40`. [CLI tests](../test/cli/diagnose.test.js) check explicit approval, redaction of synthetic labels, counters, IDs and addresses, challenge handling, explicit layouts, both live ACK modes, silence, invalid calendar fields and failed shutdown. No terminal was contacted.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.

@@ -14,6 +14,8 @@ Please use synthetic examples only. Leave out serial numbers, addresses, real id
 - For live events, ACK mode and how many events arrived before interruption
 - If comparing libraries, exact versions and the last successful step for each
 
+If you already ran a [single-operation diagnostic](https://github.com/Basselalshayeb2/zkteco-protocol-ts/blob/main/docs/COMPATIBILITY.md), include only its reviewed JSON. Leave endpoints and terminal logs private. Label any layout candidate as unconfirmed.
+
 ## Observation
 
 What did you expect? What happened? Include any SDK error code and whether the operation completed. State which parts you observed directly.

@@ -20,7 +20,7 @@ export interface AttendanceRecord {
 
 // Bound both the raw transfer and the number of decoded objects.
 export const MAX_DATASET_BYTES = 4 * 1024 * 1024;
-const MAX_ROWS = 100_000;
+export const MAX_ROWS = 100_000;
 
 export class RecordFormatError extends Error {
   constructor(message: string) {
@@ -29,12 +29,44 @@ export class RecordFormatError extends Error {
   }
 }
 
-function rows<T>(payload: Uint8Array, width: number, parse: (view: DataView, bytes: Uint8Array) => T): T[] {
-  if (payload.length < 4 || payload.length > MAX_DATASET_BYTES) {
+function dataLength(payload: Uint8Array): number {
+  if (!ArrayBuffer.isView(payload) || payload.BYTES_PER_ELEMENT !== 1 || payload.length < 4 || payload.length > MAX_DATASET_BYTES) {
     throw new RecordFormatError('Unsupported dataset size');
   }
   const declared = new DataView(payload.buffer, payload.byteOffset, 4).getUint32(0, true);
-  if (declared !== payload.length - 4 || declared % width !== 0 || declared / width > MAX_ROWS) {
+  if (declared !== payload.length - 4) throw new RecordFormatError('Invalid dataset length prefix');
+  return declared;
+}
+
+export type RecordDataset = 'users' | 'attendance';
+export type RecordLayoutInspection =
+  | { status: 'candidate'; layout: UserLayout | AttendanceLayout }
+  | { status: 'inconclusive'; reason: 'empty' | 'count-mismatch' | 'unsupported-width' | 'row-limit' };
+
+const widths = {
+  users: [[72, 'user72'], [28, 'user28']],
+  attendance: [[40, 'attendance40'], [16, 'attendance16'], [8, 'attendance8']],
+} as const;
+
+/** Check framing and width against an independent count. Never inspect a row or choose a decoder. */
+export function inspectRecordLayout(
+  payload: Uint8Array, dataset: RecordDataset, count: number,
+): RecordLayoutInspection {
+  if (dataset !== 'users' && dataset !== 'attendance') throw new TypeError('Expected users or attendance');
+  if (!Number.isInteger(count) || count < 0 || count > 0xffffffff) throw new RangeError('Invalid record count');
+  const length = dataLength(payload);
+  if (!length && !count) return { status: 'inconclusive', reason: 'empty' };
+  if (!length || !count || length % count) return { status: 'inconclusive', reason: 'count-mismatch' };
+  if (count > MAX_ROWS) return { status: 'inconclusive', reason: 'row-limit' };
+  for (const [width, layout] of widths[dataset]) {
+    if (count * width === length) return { status: 'candidate', layout };
+  }
+  return { status: 'inconclusive', reason: 'unsupported-width' };
+}
+
+function rows<T>(payload: Uint8Array, width: number, parse: (view: DataView, bytes: Uint8Array) => T): T[] {
+  const declared = dataLength(payload);
+  if (declared % width !== 0 || declared / width > MAX_ROWS) {
     throw new RecordFormatError('Dataset length does not match the selected record layout');
   }
   const result: T[] = [];

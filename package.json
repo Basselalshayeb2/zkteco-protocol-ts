@@ -38,7 +38,7 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.core.json && tsc --noEmit",
     "build": "tsc",
-    "test": "npm run build && node --test --test-timeout=15000 \"test/*.test.js\" && node --test --test-timeout=45000 test/cli/clock-check.test.js",
+    "test": "npm run build && node --test --test-timeout=15000 \"test/*.test.js\" && node --test --test-timeout=45000 test/cli/clock-check.test.js test/cli/diagnose.test.js",
     "test:create-user": "npm run build && node --test --test-timeout=15000 test/writes/create-user.test.js",
     "test:rename-user": "npm run build && node --test --test-timeout=15000 test/writes/rename-user.test.js",
     "test:simulator:users": "npm run build && node scripts/test-simulator-users.mjs",
@@ -56,6 +56,7 @@
     "demo:create-user": "npm run build && node examples/create-user.mjs",
     "test:simulator:enrollment": "npm run build && tsc -p tsconfig.lab.json && node scripts/test-simulator-enrollment.mjs",
     "test:simulator": "npm run build && node scripts/test-simulator.mjs",
+    "diagnose": "npm run build && node scripts/diagnose.mjs",
     "check:clock": "npm run build && node scripts/clock-check.mjs",
     "check:package": "npm run build && node scripts/check-package.mjs",
     "verify:users": "npm run check:package -- --create-user --rename-user && node examples/create-user.mjs && node examples/create-user.mjs --rename && node examples/create-user.mjs --review",

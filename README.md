@@ -25,6 +25,10 @@ node node_modules/zkteco-protocol-ts/examples/loopback.mjs
 
 The example starts a temporary local peer and reads March 1, 2000 at 01:02:03. To stay on the earlier read-only release with live recovery, use `npm install zkteco-protocol-ts@0.1.0-alpha.3`. See the [release notes](docs/RELEASE.md) for verified versions and package checks.
 
+## Compatibility reports
+
+The [source diagnostics](docs/COMPATIBILITY.md) check a single authorized operation and omit device addresses and record contents from the report. Record-width candidates require independent confirmation. The [clock procedure](docs/CLOCK-CHECK.md) is the first hardware check.
+
 ## Run from source
 
 From a source checkout, run these commands with npm.

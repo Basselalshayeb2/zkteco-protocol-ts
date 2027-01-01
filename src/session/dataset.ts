@@ -1,5 +1,5 @@
 import { MAX_CHUNK_BYTES } from '../protocol/packet.js';
-import { MAX_DATASET_BYTES } from '../protocol/records.js';
+import { MAX_DATASET_BYTES, type RecordDataset as Dataset } from '../protocol/records.js';
 import { Attempt } from './attempt.js';
 import { nextReplyId, type Connection } from './control.js';
 
@@ -9,7 +9,6 @@ const FREE = 1502;
 const REQUEST = 1503;
 const READ_CHUNK = 1504;
 
-type Dataset = 'users' | 'attendance';
 type Offer = { bytes: Uint8Array } | { size: number };
 
 function requestDataset(kind: Dataset, sessionId: number, replyId: number, deadline: number) {

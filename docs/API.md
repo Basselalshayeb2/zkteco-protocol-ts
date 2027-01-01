@@ -100,6 +100,16 @@ Offsets start at zero within one stored row or live payload. The four-byte histo
 
 Bulk reads accept at most 4 MiB including the four-byte prefix and at most 100,000 rows. A buffered transfer requires a successful release before returning rows. An interrupted read can leave remote cleanup uncertain. The SDK has no attendance deletion operation.
 
+## Inspect a record layout
+
+**Source preview.** `await client.inspectRecordLayout({ dataset: 'attendance' })` accepts `'users'` or `'attendance'` and an optional `signal`. The client checks the selected capacity counts, downloads the complete dataset if necessary and checks the counts again. One deadline covers these requests. A directory can contain sensitive fields even though this method returns no records.
+
+- `{ status: 'candidate', layout }` identifies a possible supported width. Confirm fields independently. All later calls still require their explicit layouts.
+- `{ status: 'inconclusive', reason }` reports `empty`, `row-limit`, `count-changed`, `inconsistent-capacity`, `count-mismatch` or `unsupported-width`. No unsupported layout is substituted.
+- Malformed framing, bad prefixes, session failures and cancellation reject the promise.
+
+The core export `inspectRecordLayout(payload, dataset, count)` compares a complete prefixed dataset with a caller-supplied count. It cannot check counter freshness or field contents. For example, 80 attendance bytes with count 5 suggest `attendance16`. Count 2 suggests `attendance40`.
+
 ## Preview a user change
 
 **Read-only, available in `0.2.0-alpha.0`.** On an authorized disposable test peer, use `previewUserCreation(options: CreateUserOptions): Promise<CreateUserPreview>` or `previewUserRename(options: RenameUserOptions): Promise<RenameUserPreview>` before deciding whether to enable writes. Run `npm run demo:preview-users` from source.

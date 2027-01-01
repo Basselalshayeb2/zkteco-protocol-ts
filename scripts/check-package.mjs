@@ -78,7 +78,7 @@ try {
   console.log(`Verified ${expected.length} packed files, both TypeScript consumers and the loopback example.`);
   // Exercise public entry points from the installed archive. Tests that import
   // internal modules stay in the source suite.
-  const tests = ['test/events.test.js', 'test/watch-attendance.test.js'];
+  const tests = ['test/events.test.js', 'test/watch-attendance.test.js', 'test/layout.test.js'];
   const fixtures = ['loopback', 'peer-packet', 'session'];
   if (options.has('--create-user')) tests.push('test/user-write.test.js', 'test/writes/create-user.test.js');
   if (options.has('--rename-user')) tests.push('test/rename-user.test.js', 'test/writes/rename-user.test.js');

@@ -6,6 +6,10 @@ Work in small increments. End each milestone with a reproducible result and a sh
 
 **[0.2.0-alpha.1 published](RELEASE.md) — live attendance shutdown fix.** [Release verification](EVIDENCE.md#e058--attendance-shutdown-prerelease--2027-01-01) covers the GitHub and npm archives. The [candidate checks](EVIDENCE.md#e057--attendance-shutdown-release-candidate--2027-01-01) include upgrades from 0.2.0-alpha.0 on Node 22 and 24. Later versions are planning targets. Each release needs a separate review and publication decision.
 
+### Offline completion before device validation
+
+The [compatibility procedure](COMPATIBILITY.md) covers individual reads and a bounded live observation. [Decision 0034](decisions/0034-compatibility-diagnostics.md) specifies how independent counts constrain a layout candidate. [E059](EVIDENCE.md#e059--count-based-layout-inspection-and-redacted-reports--2027-01-01) records the first comparison. Keep explicit field verification and device claims separate.
+
 ### 0.2.0-alpha.0 user management | published
 
 The [creation operation](API.md#create-an-ordinary-user) is limited to disposable test peers. [Decision 0024](decisions/0024-user-creation.md) explains the single-writer assumption. [E033](EVIDENCE.md#e033--ordinary-user-creation--2026-12-24) records the comparison and failure cases. [Rename](API.md#rename-an-existing-user) now preserves unrelated bytes in the outgoing row. Both operations verify the complete directory after refresh. [E051](EVIDENCE.md#e051--concurrent-user-changes--2026-12-30) shows how two writers can both verify successfully and still lose a change. [E052](EVIDENCE.md#e052--delayed-user-writes-after-interruption--2026-12-30) demonstrates delayed storage after cancellation. [Decision 0025](decisions/0025-user-rename.md) and [E035](EVIDENCE.md#e035--name-only-user-updates--2026-12-28) explain the simulator role change that prompted stricter verification.

@@ -1,4 +1,4 @@
-export { TcpDevice, type TcpDeviceOptions } from './sdk/tcp-device.js';
+export { TcpDevice, type TcpDeviceOptions, type LayoutReport } from './sdk/tcp-device.js';
 export type { RenameUserOptions, RenameUserPreview, RenameUserResult } from './sdk/rename-user.js';
 export type { CreateUserOptions, CreateUserPreview, CreateUserResult } from './sdk/create-user.js';
 export { InvalidDeviceTimeError } from './sdk/device-time.js';
@@ -9,4 +9,4 @@ export type { DeviceUser } from './sdk/records.js';
 export { AttendanceStream, type AttendanceStreamOptions } from './sdk/attendance-stream.js';
 export { AttendanceWatch, type AttendanceUpdate, type WatchAttendanceOptions } from './sdk/watch-attendance.js';
 export type { AttendanceEvent, EventLayout } from './protocol/attendance-event.js';
-export { RecordFormatError, type UserLayout, type AttendanceLayout, type AttendanceRecord } from './protocol/records.js';
+export { RecordFormatError, type RecordDataset, type UserLayout, type AttendanceLayout, type AttendanceRecord } from './protocol/records.js';

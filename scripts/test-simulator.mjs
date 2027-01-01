@@ -27,6 +27,19 @@ test('direct clock, users and history on one session', async t => {
   }
 });
 
+test('stable counts and direct downloads suggest both record widths without selecting them', async t => {
+  const { device } = await setup(t, {}, {
+    counts: async () => ({ users: 1, templates: 0, attendance: 1 }),
+  });
+  try {
+    assert.deepEqual(await device.inspectRecordLayout({ dataset: 'users' }), { status: 'candidate', layout: 'user72' });
+    assert.deepEqual(await device.inspectRecordLayout({ dataset: 'attendance' }),
+      { status: 'candidate', layout: 'attendance40' });
+  } finally {
+    await device.close();
+  }
+});
+
 test('challenge stops the handshake', async t => {
   const { device } = await setup(t, { commKey: 1 });
   await assert.rejects(device.getTime(), { code: 'auth-required' });

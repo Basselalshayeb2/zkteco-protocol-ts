@@ -1,6 +1,6 @@
 import {
   AttendanceStream, AttendanceWatch, TcpDevice, InvalidDeviceTimeError, SessionError,
-  type AttendanceUpdate, type WatchAttendanceOptions,
+  type LayoutReport, type AttendanceUpdate, type WatchAttendanceOptions,
   type CreateUserOptions, type CreateUserPreview, type CreateUserResult,
   type RenameUserOptions, type RenameUserPreview, type RenameUserResult,
   type AttendanceEvent, type DeviceTime, type DeviceUser, type AttendanceRecord, type DeviceCapacity,
@@ -10,6 +10,8 @@ import {
 async function create(port: number, input: CreateUserOptions) {
   const client = new TcpDevice({ host: '127.0.0.1', port, allowUserCreation: true });
   try {
+    const report: LayoutReport = await client.inspectRecordLayout({ dataset: 'users' });
+    if (report.status === 'candidate' && report.layout === 'user28') return;
     const preview: CreateUserPreview = await client.previewUserCreation(input);
     if (preview.status === 'not-started') return preview.reason;
     if (preview.hasNonzeroUserFlags) return;

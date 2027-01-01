@@ -2,7 +2,10 @@ import { performance } from 'node:perf_hooks';
 import { TextDecoder } from 'node:util';
 import { decodeDeviceCapacity, type DeviceCapacity } from '../protocol/device-capacity.js';
 import type { DeviceTime } from '../protocol/device-time.js';
-import type { UserLayout, AttendanceLayout, AttendanceRecord } from '../protocol/records.js';
+import {
+  inspectRecordLayout, MAX_ROWS, type RecordDataset, type RecordLayoutInspection,
+  type UserLayout, type AttendanceLayout, type AttendanceRecord,
+} from '../protocol/records.js';
 import { openSession, exitAttempt, nextReplyId, type Connection } from '../session/control.js';
 import { readDataset } from '../session/dataset.js';
 import { readCapacity, readDeviceText, type TextField } from '../session/device-info.js';
@@ -20,6 +23,9 @@ import { validateDeviceTime } from './device-time.js';
 import { parseDeviceText } from './device-info.js';
 import { parseUsers, parseAttendance, type DeviceUser } from './records.js';
 import { checkCommKey, checkSignal, endpoint, type Endpoint } from './options.js';
+
+export type LayoutReport = RecordLayoutInspection
+  | { status: 'inconclusive'; reason: 'inconsistent-capacity' | 'count-changed' };
 
 export interface TcpDeviceOptions extends Endpoint {
   /** Answer a CONNECT challenge once per connection. Omit for unprotected peers. */
@@ -111,6 +117,31 @@ export class TcpDevice {
     return this.run(signal, false, async (session, deadline) => {
       const { data, key } = await readDeviceText(session, field, deadline, signal);
       return parseDeviceText(data, key);
+    });
+  }
+
+  /** Compare capacity reports around one transfer. Never select a layout for a subsequent operation. */
+  async inspectRecordLayout({ dataset, signal }: {
+    dataset: RecordDataset; signal?: AbortSignal;
+  }): Promise<LayoutReport> {
+    if (dataset !== 'users' && dataset !== 'attendance') throw new TypeError('Expected users or attendance');
+    return this.run<LayoutReport>(signal, false, async (session, deadline) => {
+      const counts = async () => {
+        const { data } = await readCapacity(session, deadline, signal);
+        const info = decodeDeviceCapacity(data);
+        const { count, capacity, remaining } = dataset === 'users' ? info.users : info.attendanceRecords;
+        return count <= capacity && capacity - count === remaining ? count : undefined;
+      };
+      const before = await counts();
+      if (before === undefined) return { status: 'inconclusive', reason: 'inconsistent-capacity' };
+      if (!before) return { status: 'inconclusive', reason: 'empty' };
+      if (before > MAX_ROWS) return { status: 'inconclusive', reason: 'row-limit' };
+      const bytes = await readDataset(session, dataset, deadline, signal);
+      const observation = inspectRecordLayout(bytes, dataset, before);
+      const after = await counts();
+      if (after === undefined) return { status: 'inconclusive', reason: 'inconsistent-capacity' };
+      if (after !== before) return { status: 'inconclusive', reason: 'count-changed' };
+      return observation;
     });
   }
 
