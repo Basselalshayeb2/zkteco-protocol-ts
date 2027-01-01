@@ -6,6 +6,9 @@ import { Attempt } from '../dist/session/attempt.js';
 import { connectAttempt } from '../dist/session/control.js';
 import { TcpChannel } from '../dist/session/tcp-channel.js';
 import { planUser, unambiguousEnrollment } from '../lab-dist/identity.js';
+import { EnrollmentLab } from '../lab-dist/enrollment.js';
+import { simulatorStart } from '../lab-dist/enrollment-start.js';
+import { frames, replay } from './enrollment-replay.mjs';
 import { inspectSlots } from '../lab-dist/slots.js';
 import { user72 } from '../test/fixtures/records.js';
 import { setup, user } from './simulator-fixture.mjs';
@@ -67,23 +70,37 @@ async function probe(t, {
   let reply = 0;
   async function send(command, data, timeoutMs = 5000) {
     await channel.exchange(new Attempt(command, sessionId, ++reply, performance.now() + timeoutMs,
-      () => ({ status: 'complete' }), data, 'info'), t.signal);
+      packet => packet.data.length === 0 ? { status: 'complete' } : { status: 'failed', reason: 'bad-ack-length' },
+      data, 'info'), t.signal);
+  }
+  function inventory(target) {
+    const owner = users.find(row => row.uid === target.uid);
+    assert.ok(owner);
+    const occupiedSlots = [];
+    for (let index = 0; index < 10; index++) {
+      if (slots.has(`${owner.uid}:${index}`)) occupiedSlots.push(index);
+    }
+    return {
+      uid: owner.uid, userId: owner.userId, slot: target.slot,
+      directory: { complete: true, users: users.map(({ uid, userId }) => ({ uid, userId })) },
+      slotsComplete: true, occupiedSlots, pendingSave,
+    };
   }
   return {
     calls, saved: saved.promise, saving: saving.promise, release: release.resolve,
     // Local instrumentation only. Neither a device request nor a template lookup.
-    inspectStorage(target) {
-      const owner = users.find(row => row.uid === target.uid);
-      assert.ok(owner);
-      const occupiedSlots = [];
-      for (let index = 0; index < 10; index++) {
-        if (slots.has(`${owner.uid}:${index}`)) occupiedSlots.push(index);
-      }
-      return inspectSlots({
-        uid: owner.uid, userId: owner.userId, slot: target.slot,
-        directory: { complete: true, users: users.map(({ uid, userId }) => ({ uid, userId })) },
-        slotsComplete: true, occupiedSlots, pendingSave,
-      }, target);
+    inventory,
+    inspectStorage: target => inspectSlots(inventory(target), target),
+    register(mask) {
+      const flags = Buffer.alloc(4);
+      flags.writeUInt32LE(mask);
+      return send(500, flags);
+    },
+    verify: () => send(60, Buffer.alloc(0)),
+    safeStart(target) {
+      const payload = simulatorStart(inventory(target), target);
+      pendingSave = 'unknown';
+      return send(61, payload, startTimeoutMs);
     },
     create: () => send(8, user72().subarray(4)),
     start: (flag, pin = user.userId, slot = 2) => {
@@ -339,4 +356,126 @@ test('two simulator sessions can schedule the same empty slot before the first s
   await assert.rejects(second(), { code: 'device-rejected' });
   assert.deepEqual(lookups, [false, false, true]);
   assert.equal(started, 2);
+});
+
+// The engine exposes storage through our mock, but has no enrollment result
+// event. Only the explicitly selected replay cases supply a completion frame.
+// Mode and mask observations are local bookkeeping, never device readback.
+const selected = { uid: user.uid, userId: user.userId, slot: 2 };
+async function coordinated(t, { frame, holdSave = false, occupied = false, directory = [user] } = {}) {
+  const mock = await probe(t, { directory, delayMs: 20, holdSave, occupied });
+  const commands = [];
+  let mode = 'verifying';
+  let eventMask = 0;
+  async function register(mask) {
+    await mock.register(mask);
+    commands.push(['mask', mask]);
+    eventMask = mask;
+  }
+  async function inspect(target) {
+    const users = await mock.read();
+    return { ...mock.inventory(target), mode, eventMask, directory: { complete: true, users } };
+  }
+  const lab = new EnrollmentLab({
+    inspect, enrollmentMask: 8, observeEnrollment: register, restoreMask: register,
+    async pauseVerification() {
+      await mock.cancel();
+      commands.push('pause');
+      mode = 'idle';
+    },
+    async begin(target) {
+      await mock.safeStart(target);
+      commands.push('start');
+      mode = 'busy';
+      return 'accepted';
+    },
+    async nextEvent(signal) {
+      if (!frame) {
+        return new Promise(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
+      }
+      await (holdSave ? mock.saving : mock.saved);
+      return replay([frame]).next().value;
+    },
+    async cancelCapture() {
+      await mock.cancel();
+      commands.push('cancel');
+      mode = 'idle';
+    },
+    async resumeVerification() {
+      await mock.verify();
+      commands.push('verify');
+      mode = 'verifying';
+    },
+  }, 1000);
+  return { lab, mock, commands, observe: () => inspect(selected) };
+}
+
+const sequence = [['mask', 8], 'pause', 'start', 'cancel', 'verify', ['mask', 0]];
+
+test('a completed simulator save without a result expires and blocks another start', limits, async t => {
+  const { lab, mock, commands } = await coordinated(t);
+  const report = await lab.enroll(selected);
+  assert.deepEqual(report.outcome, { status: 'unknown', reason: 'capture-timeout' });
+  assert.equal(report.observedSlot, 'occupied');
+  assert.equal(report.requiresReview, true);
+  assert.equal((await lab.enroll(selected)).outcome.reason, 'review-required');
+  assert.deepEqual(commands, sequence);
+  assert.deepEqual(mock.calls, [['lookup', user.uid, 2], ['save', user.uid, 2]]);
+});
+
+test('only an explicitly injected matching result plus settled storage confirms in the lab', limits, async t => {
+  const { lab, commands } = await coordinated(t, { frame: frames.success });
+  const report = await lab.enroll(selected);
+  assert.deepEqual(report.outcome, { status: 'confirmed' });
+  assert.equal(report.requiresReview, false);
+  assert.deepEqual(commands, sequence);
+});
+
+test('a replay for a different slot cannot claim an actual simulator save', limits, async t => {
+  const { lab, commands } = await coordinated(t, { frame: frames['other-slot'] });
+  const report = await lab.enroll(selected);
+  assert.deepEqual(report.outcome, { status: 'unknown', reason: 'unmatched-completion' });
+  assert.equal(report.observedSlot, 'occupied');
+  assert.equal(report.requiresReview, true);
+  assert.deepEqual(commands, sequence);
+});
+
+test('a replay before the save settles leaves review required even after cleanup and later readback', limits, async t => {
+  const { lab, mock, observe, commands } = await coordinated(t, { frame: frames.success, holdSave: true });
+  const report = await lab.enroll(selected);
+  assert.deepEqual(report.outcome, { status: 'unknown', reason: 'unverified-slot' });
+  assert.deepEqual(report.verificationFailures, ['pending-save']);
+  assert.deepEqual(commands, sequence);
+  mock.release();
+  await mock.saved;
+  const later = lab.reviewObservation(await observe());
+  assert.equal(later.slot, 'occupied');
+  assert.equal(later.pendingSave, false);
+  assert.equal((await lab.enroll(selected)).outcome.reason, 'review-required');
+});
+
+test('coordinated preflight prevents occupied and ambiguous starts before registration', limits, async t => {
+  for (const [options, reason] of [[{ occupied: true }, 'slot-unavailable'], [{ directory: rows }, 'identity-mismatch']]) {
+    const { lab, commands, mock } = await coordinated(t, options);
+    assert.deepEqual((await lab.enroll(selected)).outcome, { status: 'not-started', reason });
+    assert.deepEqual(commands, []);
+    assert.deepEqual(mock.calls, []);
+  }
+});
+
+test('cancellation during an in-flight save cannot release the enrollment guard', limits, async t => {
+  const { lab, mock, observe, commands } = await coordinated(t, { holdSave: true });
+  const controller = new AbortController();
+  const attempt = lab.enroll(selected, controller.signal);
+  await mock.saving;
+  controller.abort();
+  const report = await attempt;
+  assert.deepEqual(report.outcome, { status: 'unknown', reason: 'cancelled-after-dispatch' });
+  assert.equal(report.observedSlot, 'empty');
+  assert.deepEqual(report.verificationFailures, ['pending-save']);
+  assert.deepEqual(commands, sequence);
+  mock.release();
+  await mock.saved;
+  assert.equal(lab.reviewObservation(await observe()).slot, 'occupied');
+  assert.equal((await lab.enroll(selected)).outcome.reason, 'review-required');
 });

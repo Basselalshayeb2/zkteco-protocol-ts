@@ -676,6 +676,22 @@ The [TCP checks](../test/layout.test.js) stopped on changed or inconsistent coun
 
 **Negative control** — The [pinned handler](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L798-L808) accepted empty, single-byte and four-byte requests. Both [simulator tests](../scripts/test-simulator-voice.mjs) and eight [loopback checks](../test/writes/voice.test.js) passed. This covers encoding, correlation, refusal and uncertainty handling. The peer cannot validate the variant or audible effect. See [decision 0035](decisions/0035-indexed-voice.md).
 
+## E061 | Coordinated enrollment with a simulator store | 2027-01-01
+
+**Disconnected comparison** — The [recorder](../scripts/compare-pyzk-enrollment.py) with E002 pyzk 0.9 base.py lines 1172–1200 passed five selection checks and the seven E045 cases. With no visible ID, pyzk picked the first duplicate UID and declined a missing UID. With an explicit PIN, it sent a start without looking up a mismatched UID. TCP preserved `000007` and sent flag 1. UDP represented both `000007` and `7` as the same integer. The five selection checks stop at the send boundary or earlier. Preserve the exact pair and decline ambiguous targets.
+
+**Observed in isolation** — The [pinned engine](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L696-L782) defaults an omitted overwrite flag to 1. A timer saves to the mock and emits an internal notification. Its [network event path](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L328-L349) handles attendance. The [22 simulator experiments](../scripts/test-simulator-enrollment.mjs) passed, including six coordinating the lab with a separate TCP directory read, mask changes, capture control and store metadata. The [restricted encoder](../lab/enrollment-start.ts) always supplies flag 0.
+
+| Observation | Coordinator outcome |
+| --- | --- |
+| Ambiguous identity or occupied slot | Stop before registration |
+| Save without an injected result | Timeout, occupied, review required |
+| Matching replay and settled save | Confirmed in lab |
+| Wrong-slot replay and settled save | Unknown, occupied, review required |
+| Matching replay or cancellation during held save | Unknown, still pending after cleanup, later occupied, retry blocked |
+
+**Limits** — The lab supplies the result frames, bookkeeping for mode and mask, and independent store visibility. No firmware event or real slot data was observed. See [decision 0036](decisions/0036-coordinated-enrollment.md).
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
@@ -690,7 +706,7 @@ The [first clock check](CLOCK-CHECK.md) remains pending explicit device and oper
 | F18 | Unknown | Unverified | Preview user changes | Pending | E038 is offline only |
 | F18 | Unknown | Unverified | Create ordinary user | Pending separate approval | E033, E051 and E052 are offline only |
 | F18 | Unknown | Unverified | Rename existing user | Pending separate approval | E035, E040, E051 and E052 are offline only |
-| F18 | Unknown | Unverified | Enrollment | Lab only | E014, E028, E037, E042–E050 and E054 are offline only |
+| F18 | Unknown | Unverified | Enrollment | Lab only | E014, E028, E037, E042–E050, E054 and E061 are offline only |
 | F18 | Unknown | Unverified | Indexed voice | Experimental | E060 covers command status only |
 
 ## Adding evidence
