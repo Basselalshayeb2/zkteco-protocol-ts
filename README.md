@@ -29,6 +29,8 @@ The example starts a temporary local peer and reads March 1, 2000 at 01:02:03. T
 
 The [source diagnostics](docs/COMPATIBILITY.md) check a single authorized operation and omit device addresses and record contents from the report. Record-width candidates require independent confirmation. The [clock procedure](docs/CLOCK-CHECK.md) is the first hardware check.
 
+The unreleased [indexed voice experiment](docs/API.md#request-an-indexed-prompt) requires a separate opt-in. A command acknowledgement leaves audible playback unverified.
+
 ## Run from source
 
 From a source checkout, run these commands with npm.

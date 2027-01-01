@@ -10,8 +10,8 @@ const npm = process.env.npm_execpath;
 if (!npm) throw new Error('Run via npm run check:package');
 const options = new Set(process.argv.slice(2));
 for (const flag of options) {
-  if (flag !== '--create-user' && flag !== '--rename-user') {
-    throw new Error('Unsupported package check. Use --create-user or --rename-user.');
+  if (flag !== '--create-user' && flag !== '--rename-user' && flag !== '--voice') {
+    throw new Error('Unsupported package check. Use --create-user, --rename-user or --voice.');
   }
 }
 const project = process.cwd();
@@ -82,7 +82,8 @@ try {
   const fixtures = ['loopback', 'peer-packet', 'session'];
   if (options.has('--create-user')) tests.push('test/user-write.test.js', 'test/writes/create-user.test.js');
   if (options.has('--rename-user')) tests.push('test/rename-user.test.js', 'test/writes/rename-user.test.js');
-  if (options.size) {
+  if (options.has('--voice')) tests.push('test/writes/voice.test.js');
+  if (options.has('--create-user') || options.has('--rename-user')) {
     tests.push('test/user-preview.test.js');
     fixtures.push('records');
   }

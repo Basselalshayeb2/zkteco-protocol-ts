@@ -1,4 +1,4 @@
-export { TcpDevice, type TcpDeviceOptions, type LayoutReport } from './sdk/tcp-device.js';
+export { TcpDevice, type TcpDeviceOptions, type LayoutReport, type VoiceOptions, type VoiceResult } from './sdk/tcp-device.js';
 export type { RenameUserOptions, RenameUserPreview, RenameUserResult } from './sdk/rename-user.js';
 export type { CreateUserOptions, CreateUserPreview, CreateUserResult } from './sdk/create-user.js';
 export { InvalidDeviceTimeError } from './sdk/device-time.js';

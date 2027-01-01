@@ -9,7 +9,8 @@ import {
 import { openSession, exitAttempt, nextReplyId, type Connection } from '../session/control.js';
 import { readDataset } from '../session/dataset.js';
 import { readCapacity, readDeviceText, type TextField } from '../session/device-info.js';
-import { SessionError } from '../session/errors.js';
+import { SessionError, type SessionErrorCode } from '../session/errors.js';
+import { requestVoice } from '../session/voice.js';
 import { TcpChannel } from '../session/tcp-channel.js';
 import { TimeReadAttempt } from '../session/time-read-attempt.js';
 import {
@@ -27,6 +28,17 @@ import { checkCommKey, checkSignal, endpoint, type Endpoint } from './options.js
 export type LayoutReport = RecordLayoutInspection
   | { status: 'inconclusive'; reason: 'inconsistent-capacity' | 'count-changed' };
 
+export interface VoiceOptions {
+  variant: 'index32le';
+  index: number;
+  signal?: AbortSignal;
+}
+
+export type VoiceResult =
+  | { status: 'not-started'; reason: 'review-required' }
+  | { status: 'acknowledged' | 'rejected'; audible: 'unverified' }
+  | { status: 'unknown'; reason: SessionErrorCode | 'unexpected-error'; audible: 'unverified' };
+
 export interface TcpDeviceOptions extends Endpoint {
   /** Answer a CONNECT challenge once per connection. Omit for unprotected peers. */
   commKey?: number;
@@ -36,6 +48,8 @@ export interface TcpDeviceOptions extends Endpoint {
   allowUserCreation?: boolean;
   /** Experimental. Independent of creation. Only for an isolated, single-writer peer. */
   allowUserRename?: boolean;
+  /** Experimental. Request one indexed prompt only on an approved isolated peer. */
+  allowVoicePlayback?: boolean;
 }
 
 /** Opens lazily on the first operation. Concurrent calls fail with a busy error. */
@@ -43,20 +57,23 @@ export class TcpDevice {
   private readonly options: Required<Omit<TcpDeviceOptions, 'commKey'>>;
   #commKey: number | undefined;
   #writeNeedsReview = false;
+  #voiceNeedsReview = false;
   private channel: TcpChannel | undefined;
   private connection: Connection | undefined;
   private busy = false;
   private closing?: Promise<void>;
 
   constructor({
-    retryOnTimeout = true, allowUserCreation = false, allowUserRename = false, commKey, ...options
+    retryOnTimeout = true, allowUserCreation = false, allowUserRename = false, allowVoicePlayback = false,
+    commKey, ...options
   }: TcpDeviceOptions) {
     if (typeof retryOnTimeout !== 'boolean') throw new TypeError('Expected a boolean retryOnTimeout');
     if (typeof allowUserCreation !== 'boolean') throw new TypeError('Expected a boolean allowUserCreation');
     if (typeof allowUserRename !== 'boolean') throw new TypeError('Expected a boolean allowUserRename');
+    if (typeof allowVoicePlayback !== 'boolean') throw new TypeError('Expected a boolean allowVoicePlayback');
     checkCommKey(commKey);
     this.#commKey = commKey;
-    this.options = { ...endpoint(options), retryOnTimeout, allowUserCreation, allowUserRename };
+    this.options = { ...endpoint(options), retryOnTimeout, allowUserCreation, allowUserRename, allowVoicePlayback };
   }
 
   private checkOpen(signal?: AbortSignal): void {
@@ -203,6 +220,35 @@ export class TcpDevice {
         await this.discard();
       }
       return result;
+    });
+  }
+
+  /** One command with no automatic replay. An acknowledgement cannot certify audible playback. */
+  async playVoice(options: VoiceOptions): Promise<VoiceResult> {
+    this.checkOpen();
+    if (!this.options.allowVoicePlayback) throw new SessionError('writes-disabled');
+    if (this.#voiceNeedsReview) return { status: 'not-started', reason: 'review-required' };
+    const { variant, index, signal } = options;
+    if (variant !== 'index32le' || Object.keys(options).some(key => !['variant', 'index', 'signal'].includes(key))) {
+      throw new TypeError('Expected an indexed voice request');
+    }
+    if (!Number.isInteger(index) || index < 0 || index > 55) {
+      throw new RangeError('Expected a voice index between 0 and 55');
+    }
+    return this.run<VoiceResult>(signal, false, async (session, deadline) => {
+      let dispatched = false;
+      try {
+        const ack = await requestVoice(session, index, deadline, signal, () => { dispatched = true; });
+        return { status: ack.rejected ? 'rejected' : 'acknowledged', audible: 'unverified' };
+      } catch (error) {
+        if (!dispatched) throw error;
+        this.#voiceNeedsReview = true;
+        await this.discard();
+        return {
+          status: 'unknown', reason: error instanceof SessionError ? error.code : 'unexpected-error',
+          audible: 'unverified',
+        };
+      }
     });
   }
 

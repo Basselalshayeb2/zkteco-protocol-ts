@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Inspect record-width candidates using counts before and after transfer. Added redacted, operation-specific diagnostics in the source checkout.
+- Added opt-in indexed voice requests with explicit unknown outcomes and no automatic replay.
+
 ## [0.2.0-alpha.1](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.2.0-alpha.1) - 2027-01-01
 
 - Fixed live attendance shutdown. A malformed attendance payload received before an unregistration or EXIT reply now fails `close()` with `unexpected-event`. The client sends no success acknowledgement for that event. This applies to `AttendanceStream` and `AttendanceWatch`.

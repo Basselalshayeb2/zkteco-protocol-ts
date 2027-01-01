@@ -111,3 +111,7 @@ The last row uses the synthetic pattern `0x0102` to isolate the high byte. It ma
 The [command dispatcher](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L276-L308) replies to the client's event ACK with an unknown-command reply. This separate issue affects continued delivery. The SDK cannot assume an unsolicited control reply is safe to discard.
 
 Preserve these cases when adding variants. Record the tested revision, packet structure, cleanup and uncertainty in the [evidence log](EVIDENCE.md).
+
+## Indexed voice comparison
+
+Run `npm run test:simulator:voice -- <checkout>` separately. The [two checks](../scripts/test-simulator-voice.mjs) use a private loopback peer and synthetic data. Its permissive handler acknowledges even a missing index. A forced error exercises refusal. Neither test plays audio. See [E060](EVIDENCE.md#e060--indexed-voice-requests--2027-01-01).

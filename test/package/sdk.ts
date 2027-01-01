@@ -1,6 +1,6 @@
 import {
   AttendanceStream, AttendanceWatch, TcpDevice, InvalidDeviceTimeError, SessionError,
-  type LayoutReport, type AttendanceUpdate, type WatchAttendanceOptions,
+  type VoiceOptions, type VoiceResult, type LayoutReport, type AttendanceUpdate, type WatchAttendanceOptions,
   type CreateUserOptions, type CreateUserPreview, type CreateUserResult,
   type RenameUserOptions, type RenameUserPreview, type RenameUserResult,
   type AttendanceEvent, type DeviceTime, type DeviceUser, type AttendanceRecord, type DeviceCapacity,
@@ -88,3 +88,10 @@ async function listen(port: number, signal: AbortSignal, commKey: number, eventA
     await stream.close();
   }
 }
+
+async function prompt(port: number, options: VoiceOptions) {
+  const client = new TcpDevice({ host: '127.0.0.1', port, allowVoicePlayback: true });
+  const result: VoiceResult = await client.playVoice(options);
+  return result.status === 'not-started' ? result.reason : result.audible;
+}
+void prompt;

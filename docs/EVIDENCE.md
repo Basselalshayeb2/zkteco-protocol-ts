@@ -668,6 +668,14 @@ The [supported layouts](decisions/0012-records-and-transfers.md) and [capacity f
 
 The [TCP checks](../test/layout.test.js) stopped on changed or inconsistent counts, skipped transfers for empty or excessive counts, released the buffered dataset before checking again and sent no retry on cancellation. The [pinned peer](SIMULATORS.md) with one synthetic row per dataset returned candidates `user72` and `attendance40`. [CLI tests](../test/cli/diagnose.test.js) check explicit approval, redaction of synthetic labels, counters, IDs and addresses, challenge handling, explicit layouts, both live ACK modes, silence, invalid calendar fields and failed shutdown. No terminal was contacted.
 
+## E060 | Indexed voice requests | 2027-01-01
+
+**Documented** — The [2006 manual](https://www.scribd.com/document/54798939/Communication-Protocol-Manual-CMD), command table and §2 CMD_TESTVOICE, p. 9, lists 1017 and distinguishes indexed playback from a chip-specific address and length. It leaves the portable index width and model mapping unresolved.
+
+**Compared offline** — [pyzk test_voice](https://github.com/fananimi/pyzk/blob/1af361a00a662fafa56700e6bc5806afe0199c3c/zk/base.py#L776-L845) uses native unsigned integer packing. The [disconnected recorder](../scripts/compare-pyzk-voice.py) checks SHA-256 for E002 pyzk 0.9 base.py and const.py. On Windows with Python 3.10 it recorded 1017 and payloads `00000000`, `0a000000`, `37000000` and `78563412` for 0, 10, 55 and 0x12345678, each with both simulated statuses. The last case tests byte order only.
+
+**Negative control** — The [pinned handler](https://github.com/samananias/zkteco-simulator-app/blob/7d561ff8d8498dee93555ec4a46d4f4bc47dd7cd/src/core/engine.ts#L798-L808) accepted empty, single-byte and four-byte requests. Both [simulator tests](../scripts/test-simulator-voice.mjs) and eight [loopback checks](../test/writes/voice.test.js) passed. This covers encoding, correlation, refusal and uncertainty handling. The peer cannot validate the variant or audible effect. See [decision 0035](decisions/0035-indexed-voice.md).
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
@@ -682,7 +690,8 @@ The [first clock check](CLOCK-CHECK.md) remains pending explicit device and oper
 | F18 | Unknown | Unverified | Preview user changes | Pending | E038 is offline only |
 | F18 | Unknown | Unverified | Create ordinary user | Pending separate approval | E033, E051 and E052 are offline only |
 | F18 | Unknown | Unverified | Rename existing user | Pending separate approval | E035, E040, E051 and E052 are offline only |
-| F18 | Unknown | Unverified | Enrollment and voice | No hardware implementation | E014, E028, E037, E042–E050 and E054 are offline only |
+| F18 | Unknown | Unverified | Enrollment | Lab only | E014, E028, E037, E042–E050 and E054 are offline only |
+| F18 | Unknown | Unverified | Indexed voice | Experimental | E060 covers command status only |
 
 ## Adding evidence
 
