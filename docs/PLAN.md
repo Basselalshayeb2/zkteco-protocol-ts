@@ -8,6 +8,8 @@ Work in small increments. End each milestone with a reproducible result and a sh
 
 ### Offline completion before device validation
 
+Use the [readiness checklist](HARDWARE-READINESS.md) to reproduce the offline work and choose the first approved trial. The local source adds layout inspection and indexed voice playback after the published alpha. The independent enrollment coordinator and UDP driver remain test-only.
+
 The [compatibility procedure](COMPATIBILITY.md) covers individual reads and a bounded live observation. [Decision 0034](decisions/0034-compatibility-diagnostics.md) specifies how independent counts constrain a layout candidate. [E059](EVIDENCE.md#e059--count-based-layout-inspection-and-redacted-reports--2027-01-01) records the first comparison. Keep explicit field verification and device claims separate.
 
 ### 0.2.0-alpha.0 user management | published
@@ -38,7 +40,7 @@ The [recovery iterator](decisions/0020-attendance-recovery.md) exposes gaps, bou
 | --- | --- | --- |
 | 0.1.0-alpha.2 | Device information and authentication | Test authorized authentication separately, including missing or rejected credentials and cancellation. Keep challenges explicit. |
 | 0.1.0-alpha.3 | Connection recovery and diagnostics | Demonstrate bounded, cancellable reconnect, re-registration and visible gaps under repeated interruptions. Keep diagnostics opt-in and redact identifiers, credentials and packet contents. |
-| 0.2.0-alpha.0 | User management and fingerprint enrollment | Start in the [isolated lab](decisions/0014-enrollment-lab.md). Compare internal UID and external ID resolution, capture stages, acknowledgements, cancellation, uncertain completion and recovery. Preserve existing templates. Require separate approval and disposable identities for hardware writes. |
+| 0.2.0-alpha.0 | User management preview and isolated enrollment study | Start in the [isolated lab](decisions/0014-enrollment-lab.md). Compare internal UID and external ID resolution, capture stages, acknowledgements, cancellation, uncertain completion and recovery. Preserve existing templates. Require separate approval and disposable identities for hardware writes. |
 | 0.3.0-alpha.0 | UDP transport | Demonstrate a device need. Share pure codecs and test datagram boundaries, loss, reordering and duplicates independently of TCP. Keep transport selection explicit. |
 | 1.0.0 | Stable SDK | Publish a supported model, firmware, transport and operation matrix backed by designated hardware, tested recovery and cleanup, a stable API contract and upgrade guidance. |
 
@@ -112,7 +114,7 @@ The [sustained checks](EVIDENCE.md#e047--sustained-enrollment-and-final-verifica
 
 See [release status and verification](RELEASE.md) for evidence and outstanding decisions.
 
-The [preview decision](decisions/0015-preview.md) separates requests for public feedback from device support. The package contains a read-only TCP SDK and a pure protocol core. Its [independent simulator checks](SIMULATORS.md) record both agreements and known incompatibilities. The [API reference](API.md), local examples and contribution guide let reviewers try it without a device.
+The [preview decision](decisions/0015-preview.md) separates requests for public feedback from device support. The package contains a TCP SDK with reads enabled by default, individually gated experiments and a pure protocol core. Its [independent simulator checks](SIMULATORS.md) record both agreements and known incompatibilities. The [API reference](API.md), local examples and contribution guide let reviewers try it without a device.
 
 The [source repository](https://github.com/Basselalshayeb2/zkteco-protocol-ts) is public under the [MIT license](../LICENSE). [Private security reporting](../SECURITY.md) is enabled. The [first npm alpha](https://www.npmjs.com/package/zkteco-protocol-ts/v/0.1.0-alpha.0) passed [clean registry installation checks](EVIDENCE.md#e019--first-npm-alpha--2026-12-22). Keep future publication separate from verification.
 

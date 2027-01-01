@@ -1,6 +1,6 @@
 # Compatibility checks
 
-These tools run from a source checkout. They never search the network, post reports, switch transports or change records. Run `npm run verify` for offline tests. The diagnostics below require an explicitly designated isolated terminal and approval for the selected operation. First complete the [single clock check](CLOCK-CHECK.md). A new connection can interrupt another integration.
+Follow the [hardware readiness checklist](HARDWARE-READINESS.md) to distinguish a decoded reply from verified device behavior. These tools run from a source checkout. They never search the network, post reports, switch transports or change records. Run `npm run verify` for offline tests. The diagnostics below require an explicitly designated isolated terminal and approval for the selected operation. First complete the [single clock check](CLOCK-CHECK.md). A new connection can interrupt another integration.
 
 ## Run one authorized operation
 

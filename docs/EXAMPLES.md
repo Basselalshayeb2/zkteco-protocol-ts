@@ -154,4 +154,4 @@ For repeated in-memory trials, run `npm run stress:enrollment -- 60`. The argume
 
 ## Indexed voice without hardware
 
-Run `npm run test:voice` for the [loopback cases](../test/writes/voice.test.js) or `npm run verify:voice` for the installed package. The optional `py -3.10 scripts/compare-pyzk-voice.py` compares native packing in a disconnected recorder. The [independent simulator](SIMULATORS.md#indexed-voice-comparison) has no audible output. See the [API example](API.md#request-an-indexed-prompt) for the status contract.
+Run `npm run demo:voice` for [one synthetic command](../examples/voice.mjs) with no audio output. Run `npm run test:voice` for the [loopback cases](../test/writes/voice.test.js) or `npm run verify:voice` for the installed package. The optional `py -3.10 scripts/compare-pyzk-voice.py` compares native packing in a disconnected recorder. The [independent simulator](SIMULATORS.md#indexed-voice-comparison) has no audible output. See the [API example](API.md#request-an-indexed-prompt) for the status contract.

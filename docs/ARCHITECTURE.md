@@ -33,6 +33,7 @@ A caller requests device time. The SDK asks the operation to build a read. The s
 - Bound event buffering, report overflow and reconnect gaps, and document ordering. Avoid promising exactly-once delivery. Durable processing belongs to the consuming application.
 - Treat enrollment as an exclusive operation until hardware proves concurrency safe. Track any state changed by the operation, attempt restoration on every exit and preserve both primary and cleanup failures. Surface uncertainty if connectivity prevents verification.
 - Keep internal UID and external user ID distinct. Preserve leading zeros where the wire representation permits. Validate unknown layouts before choosing a variant. Add a capability rule only with evidence for the relevant model, firmware and operation.
+- Treat an indexed voice command as an external effect. [Decision 0035](decisions/0035-indexed-voice.md) separates command acknowledgement, audible confirmation and review after a lost reply. The SDK owns the opt-in and review state. The session owns one encoded request and its correlated response.
 
 ## Verification design
 

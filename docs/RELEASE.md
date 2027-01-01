@@ -1,5 +1,11 @@
 # Release status and verification
 
+## Unreleased source checks
+
+The [readiness checklist](HARDWARE-READINESS.md) covers the operating limits and required device evidence. The two additive API changes are `inspectRecordLayout` and opt-in `playVoice`. Existing callers retain explicit layouts and default to no voice requests. No hardware enrollment API or UDP transport is included. The source manifest version alone cannot distinguish this work from the last published release.
+
+Use `npm run verify:users` and `npm run verify:voice` separately to test the installed package on synthetic peers. The manual workflow inputs `include_user_writes` and `include_voice` default to false. Normal CI includes no prompt or directory write check against a device.
+
 ## 0.2.0-alpha.1 live attendance shutdown
 
 The [GitHub prerelease](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.2.0-alpha.1) includes the verified archive and checksum. Install the exact archive with `npm install https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/download/v0.2.0-alpha.1/zkteco-protocol-ts-0.2.0-alpha.1.tgz`. Its SHA-256 is `a24da273003d78e02a7ce024287026421208c457fcf1979cec94cab734f723df`. See the [release checks](EVIDENCE.md#e058--attendance-shutdown-prerelease--2027-01-01).

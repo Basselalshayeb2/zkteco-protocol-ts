@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      include_voice:
+        description: Run synthetic indexed prompt checks on loopback without audio
+        type: boolean
+        default: false
       include_user_writes:
         description: Run synthetic creation and rename checks on loopback
         type: boolean
@@ -37,6 +41,9 @@ jobs:
       - run: npm run demo:recovery
       - run: npm run demo:preview-users
       - run: npm run test:udp
+      - name: Verify indexed voice on loopback without audio
+        if: github.event_name == 'workflow_dispatch' && inputs.include_voice
+        run: npm run verify:voice
       - name: Verify experimental user writes on loopback
         if: github.event_name == 'workflow_dispatch' && inputs.include_user_writes
         run: npm run verify:users
