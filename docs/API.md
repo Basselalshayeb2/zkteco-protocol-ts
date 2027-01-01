@@ -31,7 +31,7 @@ export async function readClock(port, signal) {
 | `port` | 4370 | Integer from 1 through 65535 |
 | `timeoutMs` | 5000 | Integer from 1 through 2147483647. Includes setup and protocol exchanges |
 | `retryOnTimeout` | true | Reserve the second half of the clock budget for a single fresh-session read retry |
-| `allowVoicePlayback` | false | Enable one [indexed prompt](#request-an-indexed-prompt) per explicit call (unreleased) |
+| `allowVoicePlayback` | false | Enable one [indexed prompt](#request-an-indexed-prompt) per explicit call (since `0.2.0-alpha.2`) |
 | `allowUserCreation` | false | Enable [experimental creation](#create-an-ordinary-user) on an isolated test peer |
 | `allowUserRename` | false | Enable [experimental rename](#rename-an-existing-user) independently of creation |
 | `commKey` | Omitted | Positive integer through 4,294,967,295. Respond only to a CONNECT challenge |
@@ -103,7 +103,7 @@ Bulk reads accept at most 4 MiB including the four-byte prefix and at most 100,0
 
 ## Inspect a record layout
 
-**Source preview.** `await client.inspectRecordLayout({ dataset: 'attendance' })` accepts `'users'` or `'attendance'` and an optional `signal`. The client checks the selected capacity counts, downloads the complete dataset if necessary and checks the counts again. One deadline covers these requests. A directory can contain sensitive fields even though this method returns no records.
+**Since `0.2.0-alpha.2`.** `await client.inspectRecordLayout({ dataset: 'attendance' })` accepts `'users'` or `'attendance'` and an optional `signal`. The client checks the selected capacity counts, downloads the complete dataset if necessary and checks the counts again. One deadline covers these requests. A directory can contain sensitive fields even though this method returns no records.
 
 - `{ status: 'candidate', layout }` identifies a possible supported width. Confirm fields independently. All later calls still require their explicit layouts.
 - `{ status: 'inconclusive', reason }` reports `empty`, `row-limit`, `count-changed`, `inconsistent-capacity`, `count-mismatch` or `unsupported-width`. No unsupported layout is substituted.
@@ -139,7 +139,7 @@ A preview keeps both write permissions unchanged. It reserves no identity. A lat
 
 ## Request an indexed prompt
 
-Source only, after 0.2.0-alpha.1. Use only a designated isolated test peer with explicit permission for the prompt. Confirm support for the indexed format independently. The following function expects a disposable local peer.
+**Experimental since `0.2.0-alpha.2`.** Use only a designated isolated test peer with explicit permission for the prompt. Confirm support for the indexed format independently. The following function expects a disposable local peer.
 
 ```js
 async function requestPrompt(port, signal) {
@@ -154,7 +154,7 @@ async function requestPrompt(port, signal) {
 
 The integer range 0–55 is an experimental limit. Index 10 has no guaranteed meaning. The SDK sends one little-endian 32-bit index with command 1017. User write permissions are independent. Disabled calls reject with `writes-disabled`. Invalid arguments and pre-dispatch failures reject without sending a prompt.
 
-An empty success or error reply yields `acknowledged` or `rejected`. A timeout, cancellation or invalid response after dispatch yields `unknown` with a reason. Each of these results has `audible: 'unverified'`. There is no automatic replay. After `unknown`, later voice requests on the client return `not-started` with `review-required`. Record the uncertainty across restarts and check with the operator before any new request. See [decision 0035](decisions/0035-indexed-voice.md).
+An empty success or error reply yields `acknowledged` or `rejected`. A timeout, cancellation or invalid response after dispatch yields `unknown` with a reason. Each of these results has `audible: 'unverified'`. There is no automatic replay. After `unknown`, later voice requests on the client return `not-started` with `review-required`. Record the uncertainty across restarts and check with the operator before any new request.
 
 ## Create an ordinary user
 

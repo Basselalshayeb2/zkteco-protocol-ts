@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## [0.2.0-alpha.2](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.2.0-alpha.2) - 2027-01-02
 
 - Inspect record-width candidates using counts before and after transfer. Added redacted, operation-specific diagnostics in the source checkout.
 - Added opt-in indexed voice requests with explicit unknown outcomes and no automatic replay.
+- Expanded simulator enrollment and UDP loopback tests. Both remain source-only experiments. No hardware support claims or changes to existing defaults.
 
 ## [0.2.0-alpha.1](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.2.0-alpha.1) - 2027-01-01
 

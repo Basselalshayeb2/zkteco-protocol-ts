@@ -1,8 +1,8 @@
 # Release status and verification
 
-## Unreleased source checks
+## 0.2.0-alpha.2 record layout inspection and indexed voice
 
-The [readiness checklist](HARDWARE-READINESS.md) covers the operating limits and required device evidence. The two additive API changes are `inspectRecordLayout` and opt-in `playVoice`. Existing callers retain explicit layouts and default to no voice requests. No hardware enrollment API or UDP transport is included. The source manifest version alone cannot distinguish this work from the last published release.
+The [readiness checklist](HARDWARE-READINESS.md) covers the operating limits and required device evidence. The two additive API changes are `inspectRecordLayout` and opt-in `playVoice`. Existing callers retain explicit layouts and default to no voice requests. No hardware enrollment API or UDP transport is included. The source diagnostics and enrollment lab remain outside the npm archive.
 
 Use `npm run verify:users` and `npm run verify:voice` separately to test the installed package on synthetic peers. The manual workflow inputs `include_user_writes` and `include_voice` default to false. Normal CI includes no prompt or directory write check against a device.
 
