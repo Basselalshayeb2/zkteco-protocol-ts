@@ -2,6 +2,8 @@
 
 ## 0.2.0-alpha.2 record layout inspection and indexed voice
 
+Install the [npm prerelease](https://www.npmjs.com/package/zkteco-protocol-ts/v/0.2.0-alpha.2) with `npm install zkteco-protocol-ts@0.2.0-alpha.2`. At publication `alpha` selected this version and `latest` stayed on `0.1.0-alpha.0`. The [GitHub prerelease](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/tag/v0.2.0-alpha.2) includes the same archive and checksum. Both archives have SHA-256 `fc58f7d8a1f3de28b67f4afdfde0f315368470528dcc9edb4a14c254487ce4e3`. See [release verification](EVIDENCE.md#e064--record-layout-and-voice-prerelease--2027-01-02).
+
 The [readiness checklist](HARDWARE-READINESS.md) covers the operating limits and required device evidence. The two additive API changes are `inspectRecordLayout` and opt-in `playVoice`. Existing callers retain explicit layouts and default to no voice requests. No hardware enrollment API or UDP transport is included. The source diagnostics and enrollment lab remain outside the npm archive.
 
 Use `npm run verify:users` and `npm run verify:voice` separately to test the installed package on synthetic peers. The manual workflow inputs `include_user_writes` and `include_voice` default to false. Normal CI includes no prompt or directory write check against a device.

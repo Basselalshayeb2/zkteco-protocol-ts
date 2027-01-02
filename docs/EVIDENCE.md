@@ -716,6 +716,16 @@ Two short `scripts/stress-events.mjs 2 5` runs per runtime exercised ordinary de
 
 Clock, information, attendance, recovery, preview, user write, voice and enrollment examples ran on synthetic peers. The Python comparisons in E060 and E061 ran disconnected. The [device checklist](HARDWARE-READINESS.md) separates reproducible local outcomes from questions that require an authorized terminal.
 
+## E064 | Record layout and voice prerelease | 2027-01-02
+
+**Source** — [Commit 0d30760](https://github.com/Basselalshayeb2/zkteco-protocol-ts/commit/0d307608168526bbd039eabdbf3975ddb152e313) passed the [main workflow](https://github.com/Basselalshayeb2/zkteco-protocol-ts/actions/runs/53219920823), [tag workflow](https://github.com/Basselalshayeb2/zkteco-protocol-ts/actions/runs/53220114279) and [opt-in tag workflow](https://github.com/Basselalshayeb2/zkteco-protocol-ts/actions/runs/53220114278) on Windows and Ubuntu, each with Node 22 and 24. The opt-in workflow ran both synthetic user writes and indexed voice checks on all four combinations.
+
+**Local rehearsal** — A clean Git archive on Windows with Node 22.23.4 and 24.11.1 passed `verify`, `verify:users`, `verify:voice`, the enrollment demo, 15 UDP cases and 55 pinned simulator checks on each runtime. The source manifest remains private. The isolated package copy omits the private flag. Relative to the E058 archive, the only new paths are the indexed voice module and its declaration. The npm dry run used public access and the `alpha` tag.
+
+**Publication** — The [GitHub download](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/download/v0.2.0-alpha.2/zkteco-protocol-ts-0.2.0-alpha.2.tgz) and [checksum](https://github.com/Basselalshayeb2/zkteco-protocol-ts/releases/download/v0.2.0-alpha.2/SHA256SUMS.txt) matched the staged files. The [npm release](https://www.npmjs.com/package/zkteco-protocol-ts/v/0.2.0-alpha.2) moved `alpha` to `0.2.0-alpha.2` and left `latest` at `0.1.0-alpha.0` after a short registry delay. Both 42,045-byte archives have SHA-256 `fc58f7d8a1f3de28b67f4afdfde0f315368470528dcc9edb4a14c254487ce4e3`. The npm archive also matched registry integrity `sha512-uCzIM8IvQHg9kcjISzRPCz3Y1/ak+gqOGJcw/vcLEwYQ24tru8Ek+0YlzhFTqfmZqtSNz2KT1FkjDjad/yfxHA==`.
+
+**Consumption** — On each runtime, upgrade from the previous local archive, install from the public GitHub URL and install from npm in separate directories with empty caches. Node 22 used `@alpha` and Node 24 used the exact npm version. Each of the six installations matched all 70 files, ran the clock demo and passed 123 installed tests and 16 user simulator checks. The simulator used the compiler from the clean source checkout. All peers were synthetic. No physical terminal was involved.
+
 ## Hardware matrix
 
 The [first clock check](CLOCK-CHECK.md) remains pending explicit device and operation approval.
